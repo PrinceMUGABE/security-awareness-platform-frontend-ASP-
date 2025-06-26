@@ -1,18 +1,22 @@
 /* eslint-disable no-unused-vars */
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { KeyIcon, ArrowLeftIcon } from '@heroicons/react/20/solid';
+import { Mail, Lock, CheckCircle, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import axios from 'axios';
+import NCSALogo from "../../assets/pictures/Logo.png";
 
 const ResetPassword = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
-    phone: '',
+    email: '',
     new_password: '',
+    confirm_password: ''
   });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const getCsrfToken = () => {
     let csrfToken = null;
@@ -26,13 +30,13 @@ const ResetPassword = () => {
     return csrfToken;
   };
 
-  const validatePhone = (phone) => {
-    const phoneRegex = /^(078|079|072|073)\d{7}$/;
-    return phoneRegex.test(phone) && phone.length === 10;
+  const validateEmail = (email) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
   };
 
   const validatePassword = (password) => {
-    const minLength = 5;
+    const minLength = 8;
     const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
     const hasUppercase = /[A-Z]/.test(password);
     const hasLowercase = /[a-z]/.test(password);
@@ -41,54 +45,72 @@ const ResetPassword = () => {
     return password.length >= minLength && hasSpecialChar && hasUppercase && hasLowercase && hasNumber;
   };
 
+  const passwordsMatch = () => {
+    return formData.new_password === formData.confirm_password;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
+    setError('');
+    setMessage('');
 
-    // Validate phone number before proceeding
-    if (!validatePhone(formData.phone)) {
-      setError('Phone number must be exactly 10 digits and start with 078, 079, 072, or 073.');
-      setMessage('');
+    if (!validateEmail(formData.email)) {
       setIsLoading(false);
+      setError('Please enter a valid email address');
       return;
     }
 
-    // Validate password
     if (!validatePassword(formData.new_password)) {
-      setError('Password must be at least 5 characters long, contain a special character, an uppercase letter, a lowercase letter, and a number.');
-      setMessage('');
       setIsLoading(false);
+      setError('Password must be at least 8 characters with uppercase, lowercase, number, and special character');
+      return;
+    }
+
+    if (!passwordsMatch()) {
+      setIsLoading(false);
+      setError('Passwords do not match');
       return;
     }
 
     const csrfToken = getCsrfToken();
     try {
-      const response = await axios.post('http://127.0.0.1:8000/forget_password/', formData, {
+      const dataToSend = {
+        email: formData.email,
+        new_password: formData.new_password
+      };
+      
+      const response = await axios.post('http://127.0.0.1:8000/forget_password/', dataToSend, {
         headers: {
           'X-CSRFToken': csrfToken,
         },
       });
 
-      if (response.data.message === "Password reset successfully.") {
-        setFormData({ phone: '', new_password: '' });
-        setMessage('Password reset successfully. Please check your phone for confirmation.');
-        setError('');
+      setIsLoading(false);
+
+      if (response.data.message === "Password reset successfully. A confirmation has been sent to your email.") {
+        setMessage('Password reset successfully. Redirecting to login...');
         setTimeout(() => {
           navigate('/login');
         }, 2000);
       } else {
-        setError(response.data.error || 'Password reset failed. Please try again.');
-        setMessage('');
+        setError('Unexpected response from server');
       }
     } catch (error) {
-      if (error.response?.status === 404) {
-        setError('Phone number not found.');
-      } else {
-        setError(error.response?.data?.error || 'An error occurred. Please try again.');
-      }
-      setMessage('');
-    } finally {
       setIsLoading(false);
+      if (error.response) {
+        if (error.response.status === 404) {
+          setError('Email not found');
+        } else if (error.response.data && error.response.data.error) {
+          setError(error.response.data.error);
+        } else {
+          setError('An error occurred. Please try again.');
+        }
+      } else if (error.request) {
+        setError('No response from server. Please check your connection.');
+      } else {
+        setError('An error occurred. Please try again.');
+      }
     }
   };
 
@@ -98,116 +120,155 @@ const ResetPassword = () => {
   };
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-purple-50 to-indigo-100">
-      <div className="w-full max-w-md p-8 bg-white/80 backdrop-blur-sm rounded-2xl shadow-2xl border border-white/20">
-        <div className="text-center mb-8">
-          <div className="mx-auto w-16 h-16 flex items-center justify-center rounded-full bg-purple-100 mb-4">
-            <KeyIcon className="w-8 h-8 text-purple-600" />
+    <div className="min-h-screen bg-gradient-to-b from-blue-900 to-blue-950">
+      {/* Header */}
+      <header className="bg-blue-900 py-4 px-6 shadow-md">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <div className="flex items-center">
+            <img 
+              src={NCSALogo} 
+              alt="NCSA Logo" 
+              className="h-12 mr-4"
+            />
+            <h1 className="text-white text-2xl font-bold">National Cyber Security Authority</h1>
           </div>
-          <h2 className="text-3xl font-extrabold text-gray-900 mb-2">Reset Password</h2>
-          <p className="text-gray-600">Enter your phone number and create a new password</p>
         </div>
+      </header>
 
-        {error && (
-          <div className="mb-6 p-4 rounded-lg bg-red-50 border-l-4 border-red-500">
-            <p className="text-red-700 text-sm">{error}</p>
-          </div>
-        )}
+      {/* Main Content */}
+      <div className="relative z-10 flex flex-col items-center justify-center px-8 py-12">
+        {/* Reset Password Title */}
+        <h1 className="text-4xl md:text-5xl font-bold text-white mb-8 text-center">
+          Secure Password Reset
+        </h1>
 
-        {message && (
-          <div className="mb-6 p-4 rounded-lg bg-green-50 border-l-4 border-green-500">
-            <p className="text-green-700 text-sm">{message}</p>
-          </div>
-        )}
-
-        <form className="space-y-6" onSubmit={handleSubmit}>
-          {/* Phone Input with floating label */}
-          <div className="relative">
-            <input
-              id="phone"
-              name="phone"
-              type="text"
-              value={formData.phone}
-              onChange={handleChange}
-              className="peer h-14 w-full rounded-lg border border-gray-300 px-3 pt-5 pb-2 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-slate-900"
-              placeholder=" "
-              required
-            />
-            <label 
-              htmlFor="phone" 
-              className="absolute top-2 left-3 text-xs text-gray-500 transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-base peer-focus:top-2 peer-focus:text-xs"
-            >
-              Phone Number
-            </label>
-          </div>
-
-          {/* Password Input with floating label */}
-          <div className="relative">
-            <input
-              id="password"
-              name="new_password"
-              type="password"
-              value={formData.new_password}
-              onChange={handleChange}
-              className="peer h-14 w-full rounded-lg border border-gray-300 px-3 pt-5 pb-2 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none text-slate-900"
-              placeholder=" "
-              required
-            />
-            <label 
-              htmlFor="password" 
-              className="absolute top-2 left-3 text-xs text-gray-500 transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-base peer-focus:top-2 peer-focus:text-xs"
-            >
-              New Password
-            </label>
-          </div>
-
-          {/* Password requirements helper text */}
-          <div className="text-xs text-gray-500 px-1">
-            <p>Password must contain:</p>
-            <ul className="list-disc pl-5 mt-1 space-y-1">
-              <li>At least 5 characters</li>
-              <li>At least one uppercase letter (A-Z)</li>
-              <li>At least one lowercase letter (a-z)</li>
-              <li>At least one number (0-9)</li>
-              <li>At least one special character (!@#$%^&*)</li>
-            </ul>
-          </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            className="group relative flex w-full justify-center items-center h-14 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:from-purple-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-200"
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <>
-                <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                </svg>
-                Processing...
-              </>
-            ) : (
-              'Reset Password'
+        {/* Reset Password Form Container */}
+        <div className="w-full max-w-md bg-white bg-opacity-10 rounded-2xl p-8 shadow-lg border border-white border-opacity-20">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {error && (
+              <div className="p-3 rounded-lg bg-red-600 text-white text-sm">
+                {error}
+              </div>
             )}
-          </button>
 
-          {/* Back to Login Link */}
-          <div className="mt-8 text-center">
-            <Link to="/login" className="inline-flex items-center text-indigo-600 hover:text-indigo-800 font-medium transition-colors">
-              <ArrowLeftIcon className="w-4 h-4 mr-2" />
-              Back to Login
-            </Link>
-          </div>
+            {message && (
+              <div className="p-3 rounded-lg bg-green-600 text-white text-sm flex items-center">
+                <CheckCircle className="h-5 w-5 mr-2" />
+                {message}
+              </div>
+            )}
 
-          <div className="mt-8 text-center">
-            <Link to="/" className="inline-flex items-center text-indigo-600 hover:text-indigo-800 font-medium transition-colors">
-              <ArrowLeftIcon className="w-4 h-4 mr-2" />
-              Back to Home
-            </Link>
-          </div>
-        </form>
+            {/* Email Input */}
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <Mail className="h-5 w-5 text-blue-300" />
+              </div>
+              <input
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="Enter your email"
+                className="w-full py-4 pl-12 pr-4 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                required
+              />
+            </div>
+
+            {/* New Password Input */}
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <Lock className="h-5 w-5 text-blue-300" />
+              </div>
+              <input
+                type={showNewPassword ? "text" : "password"}
+                name="new_password"
+                value={formData.new_password}
+                onChange={handleChange}
+                placeholder="Enter new password"
+                className="w-full py-4 pl-12 pr-12 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                required
+              />
+              <div
+                className="absolute inset-y-0 right-0 pr-4 flex items-center cursor-pointer"
+                onClick={() => setShowNewPassword(!showNewPassword)}
+              >
+                {showNewPassword ? (
+                  <EyeOff className="h-5 w-5 text-blue-300" />
+                ) : (
+                  <Eye className="h-5 w-5 text-blue-300" />
+                )}
+              </div>
+            </div>
+
+            {/* Confirm Password Input */}
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <Lock className="h-5 w-5 text-blue-300" />
+              </div>
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                name="confirm_password"
+                value={formData.confirm_password}
+                onChange={handleChange}
+                placeholder="Confirm new password"
+                className="w-full py-4 pl-12 pr-12 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                required
+              />
+              <div
+                className="absolute inset-y-0 right-0 pr-4 flex items-center cursor-pointer"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-5 w-5 text-blue-300" />
+                ) : (
+                  <Eye className="h-5 w-5 text-blue-300" />
+                )}
+              </div>
+            </div>
+
+            {/* Reset Password Button */}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition duration-300 shadow hover:shadow-lg disabled:opacity-50"
+            >
+              {isLoading ? (
+                <div className="flex items-center justify-center">
+                  <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                </div>
+              ) : (
+                "Reset Password"
+              )}
+            </button>
+
+            {/* Back to Login Link */}
+            <div className="text-center pt-4">
+              <Link
+                to="/login"
+                className="text-blue-300 hover:text-white flex items-center justify-center gap-2 text-sm font-medium hover:underline"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Login
+              </Link>
+            </div>
+          </form>
+        </div>
       </div>
+
+      {/* Footer */}
+      <footer className="bg-blue-900 py-6 px-6 text-white">
+        <div className="max-w-7xl mx-auto text-center">
+          <p className="text-blue-200 text-sm">
+            © {new Date().getFullYear()} National Cyber Security Authority. All rights reserved.
+          </p>
+          <p className="text-blue-200 text-sm mt-2">
+            8 KG 7 St, Kacyiru, Kigali-Rwanda | info@ncsa.gov.rw
+          </p>
+        </div>
+      </footer>
     </div>
   );
 };

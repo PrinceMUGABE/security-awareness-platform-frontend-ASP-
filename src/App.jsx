@@ -29,7 +29,6 @@ import ManagetrainingCandidates from "./components/pages/ceho/TraningCandidates.
 import AdminViewTrainingCandidateDetails from "./components/pages/ceho/ViewTrainingCandidateDeatails.jsx";
 import AdminCreateTrainingCandidate from "./components/pages/ceho/CreateNewTrainingCandidate.jsx";
 import AdminEditTrainingCandidate from "./components/pages/ceho/EditTrainingCandidate.jsx";
-import ManageWorkers from "./components/pages/ceho/Workers.jsx";
 import AdminViewWorkerDetails from "./components/pages/ceho/ViewHealthWork.jsx";
 import AdminEditWorkerDetails from "./components/pages/ceho/EditWorkerDetails.jsx";
 import AdminCreateWorker from "./components/pages/ceho/CreateNewWorker.jsx";
@@ -61,12 +60,14 @@ import Citizen_TakeTrainingExam from "./components/pages/citizen/TakeExam.jsx";
 import CitizenResults from "./components/pages/citizen/MyCertificates.jsx";
 import CitizenCertificateView from "./components/pages/citizen/CiticenCertificate.jsx";
 import CommunityHealthWork_CertificateView from "./components/pages/chw/Certificate.jsx";
-import Register_as_CommunityHealthWork from "./components/pages/chw/RegisterWorker.jsx";
 import CreateUser from "./components/pages/ceho/CreateNewUser.jsx";
 import ManageServices from "./components/pages/ceho/Services.jsx";
 import AdminViewService from "./components/pages/ceho/ViewService.jsx";
 import EditService from "./components/pages/ceho/EditService.jsx";
 import CreateService from "./components/pages/ceho/CreateService.jsx";
+import EnhancedCameraRegistration from "./components/pages/chw/RegisterWorker.jsx";
+import ManageLearners from "./components/pages/ceho/Workers.jsx";
+import LearnerTrainings from "./components/pages/chw/Trainings.jsx";
 
 
 
@@ -93,9 +94,9 @@ const App = () => {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Register />} />
           <Route path="/verifypassword" element={<VerifyPassword />} />
-          <Route path="/passwordreset"  element={<ResetPassword />} />
+          <Route path="/password-reset"  element={<ResetPassword />} />
           <Route path="/changePassword" element={<ChangePassword />} />
-          <Route path="/register" element={<Register_as_CommunityHealthWork />} />
+          <Route path="/register" element={<EnhancedCameraRegistration />} />
 
            {/* End Home view */}
 
@@ -108,7 +109,7 @@ const App = () => {
             <Route path="/admin/createUser/" element={<CreateUser />} />
 
             <Route path="/admin/training" element={<ManageTrainings />} />
-            <Route path="/admin/viewtraining/:id" element={<AdminViewTraining />} />
+            <Route path="/admin/training/:id" element={<AdminViewTraining />} />
             <Route path="/admin/edittraining/:id" element={<EditTraining />} />
             <Route path="/admin/createtraining/" element={<CreateTraining />} />
 
@@ -118,9 +119,9 @@ const App = () => {
             <Route path="/admin/createTrainingCandidate/" element={<AdminCreateTrainingCandidate />} />
             <Route path="/admin/editTrainingCandidate/:id" element={<AdminEditTrainingCandidate />} />
 
-            <Route path="/admin/worker" element={<ManageWorkers />} />
+            <Route path="/admin/worker" element={<ManageLearners />} />
             <Route path="/admin/viewWorker/:id" element={<AdminViewWorkerDetails />} />
-            <Route path="/admin/editWorker/:id" element={<AdminEditWorkerDetails />} />
+            <Route path="/admin/editLearner/:id" element={<AdminEditWorkerDetails />} />
             <Route path="/admin/createWorker/" element={<AdminCreateWorker />} />
 
             <Route path="/admin/appointments" element={<AdminManageAppointments />} />
@@ -145,21 +146,22 @@ const App = () => {
 
           {/* Community Health Work Route */}
 
-          <Route path="/chw" element={<Communit_Health_Work_Layout />}>
+          <Route path="/learner" element={<Communit_Health_Work_Layout />}>
             <Route index element={<CommunityHealthWorkHome />} />
-            <Route path="/chw/trainings" element={<CommunityHealthWorkTrainings />} />
+            <Route path="/learner/training" element={<LearnerTrainings />} />
+            <Route path="/learner/trainings" element={<CommunityHealthWorkTrainings />} />
             
-            <Route path="/chw/myTrainingDetails/:id" element={<CommunityHealthWork_ViewTrainingDetails />} />
-            <Route path="/chw/apply-training/:trainingId" element={<CommunityHealthWork_ApplyNewTraining />} />
+            <Route path="/learner/myTrainingDetails/:id" element={<CommunityHealthWork_ViewTrainingDetails />} />
+            <Route path="/learner/apply-training/:trainingId" element={<CommunityHealthWork_ApplyNewTraining />} />
 
-            <Route path="/chw/appointments" element={<CommunityHealthWorker_ManageAppointments />} />
-            <Route path="/chw/viewAppointmentDetails/:id" element={<CommunityHealthWorkerViewAppointmentDetails />} />
+            <Route path="/learner/appointments" element={<CommunityHealthWorker_ManageAppointments />} />
+            <Route path="/learner/viewAppointmentDetails/:id" element={<CommunityHealthWorkerViewAppointmentDetails />} />
 
-            <Route path="/chw/takeExam/:id" element={<CommunityHealthWork_TakeTrainingExam />} />
-            <Route path="/chw/myCertificates" element={<CommunityHealthWorkResults />} />
-            <Route path="/chw/myReports" element={<CommunityHealthWorkManageReports />} />
-            <Route path="/chw/activities" element={<CommunityHealthWorkManageActivities />} />
-            <Route path="/chw/viewCertificate/:id" element={<CommunityHealthWork_CertificateView />} />
+            <Route path="/learner/takeExam/:id" element={<CommunityHealthWork_TakeTrainingExam />} />
+            <Route path="/learner/myCertificates" element={<CommunityHealthWorkResults />} />
+            <Route path="/learner/myReports" element={<CommunityHealthWorkManageReports />} />
+            <Route path="/learner/activities" element={<CommunityHealthWorkManageActivities />} />
+            <Route path="/learner/viewCertificate/:id" element={<CommunityHealthWork_CertificateView />} />
 
           </Route>
               {/* End of community health work route*/}

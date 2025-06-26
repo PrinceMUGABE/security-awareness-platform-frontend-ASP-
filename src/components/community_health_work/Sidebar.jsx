@@ -30,12 +30,12 @@ function Sidebar({ isOpen }) {
   };
 
   const Sidebar_Links = [
-    { id: 3, name: 'Home', path: "/chw", icon: <RiHome2Fill /> },
-    { id: 4, name: 'My Trainigs', path: '/chw/trainings', icon: <FcDepartment /> },
-    { id: 5, name: 'My appointments', path: '/chw/appointments', icon: <MdOutlinePolicy /> },
-    { id: 6, name: 'Activities', path: '/chw/activities', icon: <GiFarmer /> },
-    { id: 7, name: 'Reports', path: `/chw/myReports`, icon: <MdReport /> },
-    { id: 8, name: 'My Certificates', path: `/chw/myCertificates`, icon: <HiMiniDocumentDuplicate /> },
+    { id: 3, name: 'Home', path: "/learner", icon: <RiHome2Fill /> },
+    { id: 4, name: 'My Trainigs', path: '/learner/trainings', icon: <FcDepartment /> },
+    { id: 5, name: 'My appointments', path: '/learner/appointments', icon: <MdOutlinePolicy /> },
+    { id: 6, name: 'Activities', path: '/learner/activities', icon: <GiFarmer /> },
+    { id: 7, name: 'Reports', path: `/learner/myReports`, icon: <MdReport /> },
+    { id: 8, name: 'My Certificates', path: `/learner/myCertificates`, icon: <HiMiniDocumentDuplicate /> },
   ];
 
   return (

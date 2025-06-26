@@ -268,7 +268,7 @@ function CommunityHealthWorkTrainings() {
       <div className="bg-white p-4 rounded-lg shadow-md mb-6">
         <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
           <Link
-            to="/chw"
+            to="/learner/training"
             className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition flex items-center space-x-2"
           >
             <span>Enroll New Training</span>

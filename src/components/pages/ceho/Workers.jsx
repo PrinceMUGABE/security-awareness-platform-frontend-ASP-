@@ -1,629 +1,808 @@
+/* eslint-disable react/no-unescaped-entities */
+/* eslint-disable react/prop-types */
 /* eslint-disable no-unused-vars */
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 import * as XLSX from "xlsx";
-// Import FontAwesome icons
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { 
-  faEye, 
-  faEdit, 
-  faTrash, 
-  faTable, 
-  faThLarge, 
-  faFilter, 
-  faDownload, 
+import {
+  faEye,
+  faEdit,
+  faTrash,
+  faTable,
+  faThLarge,
+  faFilter,
+  faDownload,
   faPlus,
   faSearch,
   faUserTie,
   faCalendarAlt,
   faUserCheck,
-  faUserTimes
+  faUserTimes,
+  faBook,
+  faChartPie,
+  faUsers,
+  faFileAlt,
+  faEnvelope,
+  faSortAmountDown, 
+  faSortAmountUp
 } from "@fortawesome/free-solid-svg-icons";
+import logo from "../../../assets/pictures/Logo.png";
 
-function ManageWorkers() {
-  const [workerData, setWorkerData] = useState([]);
+// NCSA Color Scheme (same as ManageTrainings)
+const NCSA_COLORS = {
+  primary: '#003366',       // Dark blue
+  secondary: '#0055A4',     // Medium blue
+  accent: '#0077CC',        // Light blue
+  light: '#E6F0FA',         // Very light blue
+  white: '#FFFFFF',
+  dark: '#001A33'
+};
+
+const COLORS = [NCSA_COLORS.accent, NCSA_COLORS.secondary, '#4ECDC4', '#95E1D3'];
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 text-white bg-red-900 bg-opacity-20 backdrop-blur-md rounded-2xl border border-white border-opacity-30">
+          <h3 className="font-semibold text-lg mb-3">Something went wrong</h3>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="px-6 py-3 bg-white bg-opacity-80 hover:bg-opacity-90 text-gray-800 font-semibold rounded-xl transition-all duration-300"
+          >
+            Refresh Page
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const SummaryCard = ({ icon, title, value, bgColor, iconColor }) => (
+  <div className={`${bgColor} rounded-2xl shadow-lg p-6 border border-white border-opacity-20 flex flex-col items-center text-center transform hover:scale-105 transition-all duration-300`}>
+    <div className={`${iconColor} bg-white bg-opacity-20 p-4 rounded-full mb-4`}>
+      <FontAwesomeIcon icon={icon} size="xl" />
+    </div>
+    <div>
+      <p className="text-gray-200 text-sm mb-2 font-medium">{title}</p>
+      <p className="text-3xl font-bold text-white">{value}</p>
+    </div>
+  </div>
+);
+
+// Component for displaying learner profile picture
+const LearnerProfilePicture = ({ learner, size = "small", className = "" }) => {
+  const [imageError, setImageError] = useState(false);
+  
+  // Convert base64 data to image URL if needed
+  const getImageSrc = () => {
+    if (!learner.picture_data || imageError) {
+      return null;
+    }
+    
+    // If it's already a complete base64 string, use it directly
+    if (learner.picture_data.startsWith('data:image/')) {
+      return learner.picture_data;
+    }
+    
+    // If it's just the base64 data without the prefix, add it
+    return `data:image/jpeg;base64,${learner.picture_data}`;
+  };
+
+  const sizeClasses = {
+    small: "w-10 h-10",
+    medium: "w-16 h-16",
+    large: "w-24 h-24"
+  };
+
+  const imageSrc = getImageSrc();
+
+  if (!imageSrc) {
+    // Fallback to icon if no image or image failed to load
+    return (
+      <div className={`${sizeClasses[size]} ${className} bg-blue-600 rounded-full flex items-center justify-center`}>
+        <FontAwesomeIcon 
+          icon={faUserTie} 
+          className="text-white" 
+          size={size === "small" ? "sm" : size === "medium" ? "lg" : "xl"} 
+        />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={imageSrc}
+      alt={`${learner.first_name} ${learner.last_name}`}
+      className={`${sizeClasses[size]} ${className} rounded-full object-cover border-2 border-blue-300`}
+      onError={() => setImageError(true)}
+      onLoad={() => setImageError(false)}
+    />
+  );
+};
+
+function ManageLearners() {
+  const [learnerData, setLearnerData] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [workersPerPage, setWorkersPerPage] = useState(5);
+  const [learnersPerPage, setLearnersPerPage] = useState(6);
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState("table"); // "table" or "cards"
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [viewMode, setViewMode] = useState("table");
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
+  const [downloadMenuVisible, setDownloadMenuVisible] = useState(false);
+  const [filterMenuVisible, setFilterMenuVisible] = useState(false);
   const [filters, setFilters] = useState({
-    dateRange: { start: "", end: "" },
-    status: "all"
+    dateFrom: '',
+    dateTo: '',
+    status: 'all',
+    sortField: 'created_at',
+    sortDirection: 'desc'
   });
   const navigate = useNavigate();
-
-  const storedUserData = localStorage.getItem("userData");
-  const accessToken = storedUserData ? JSON.parse(storedUserData).access_token : null;
+  const token = localStorage.getItem("token");
 
   useEffect(() => {
+    const storedUserData = localStorage.getItem("userData");
+    const accessToken = storedUserData ? JSON.parse(storedUserData).access_token : null;
     if (!accessToken) {
-      alert("Unauthorized! Please log in again.");
       navigate("/login");
+      return;
     }
-  }, [accessToken, navigate]);
-
-  const axiosConfig = {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  };
+    handleFetch();
+  }, [navigate]);
 
   const handleFetch = async () => {
     try {
-      const res = await axios.get("http://127.0.0.1:8000/worker/workers/", axiosConfig);
-      if (Array.isArray(res.data)) {
-        setWorkerData(res.data);
-      } else {
-        setWorkerData([]);
-      }
+      const res = await axios.get("http://127.0.0.1:8000/learner/learners/", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      console.log('Retrieved learners: ', res.data);
+      setLearnerData(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      if (err.response && err.response.status === 401) {
-        alert("Session expired. Please log in again.");
-        navigate("/login");
-      }
+      console.error("Error fetching learners:", err);
+      setMessage("Failed to load learners. Please try again.");
+      setMessageType("error");
     }
   };
-
-  useEffect(() => {
-    if (accessToken) {
-      handleFetch();
-    }
-  }, [accessToken]);
 
   const handleDelete = async (id) => {
-    const confirmDelete = window.confirm("Do you want to delete this worker?");
-    if (confirmDelete) {
-      try {
-        const res = await axios.delete(
-          `http://127.0.0.1:8000/worker/delete/${id}/`,
-          axiosConfig
-        );
-        if (res.status === 204) {
-          setWorkerData((prevData) => prevData.filter((worker) => worker.id !== id));
+    if (!window.confirm("Are you sure you want to delete this learner?")) return;
+    try {
+      await axios.delete(`http://127.0.0.1:8000/learner/delete/${id}/`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      await handleFetch();
+      setMessage("Learner deleted successfully");
+      setMessageType("success");
+      setCurrentPage(1);
+    } catch (err) {
+      setMessage(err.response?.data.message || "An error occurred");
+      setMessageType("error");
+    }
+  };
+
+  const handleDownload = {
+    PDF: () => {
+      const doc = new jsPDF();
+      doc.autoTable({ html: '#learner-table' });
+      doc.save('learners.pdf');
+    },
+    Excel: () => {
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(filteredSortedData), "Learners");
+      XLSX.writeFile(workbook, "learners.xlsx");
+    }
+  };
+
+  const filteredSortedData = useMemo(() => {
+    return learnerData
+      .filter(learner => {
+        const matchesSearch = [learner.first_name, learner.last_name, learner.created_by?.phone_number, learner.created_at, learner.status]
+          .some(field => field?.toString().toLowerCase().includes(searchQuery.toLowerCase()));
+        
+        const createdDate = new Date(learner.created_at);
+        const matchesDateFrom = !filters.dateFrom || createdDate >= new Date(filters.dateFrom);
+        const matchesDateTo = !filters.dateTo || createdDate <= new Date(filters.dateTo);
+        const matchesStatus = filters.status === 'all' || learner.status === filters.status;
+        
+        return matchesSearch && matchesDateFrom && matchesDateTo && matchesStatus;
+      })
+      .sort((a, b) => {
+        const fieldA = a[filters.sortField];
+        const fieldB = b[filters.sortField];
+        
+        if (filters.sortDirection === 'asc') {
+          return fieldA < fieldB ? -1 : fieldA > fieldB ? 1 : 0;
         } else {
-          alert("Worker status changed successfully");
-          navigate("/admin/worker");
+          return fieldA > fieldB ? -1 : fieldA < fieldB ? 1 : 0;
         }
-      } catch (err) {
-        alert("An error occurred while deleting the worker");
-      }
-    }
-  };
+      });
+  }, [learnerData, searchQuery, filters]);
 
-  const handleSearchChange = (e) => {
-    setSearchQuery(e.target.value);
-    setCurrentPage(1); // Reset to first page when searching
-  };
-
-  const handleFilterChange = (e) => {
-    const { name, value } = e.target;
-    if (name.includes('.')) {
-      const [parent, child] = name.split('.');
-      setFilters(prev => ({
-        ...prev,
-        [parent]: {
-          ...prev[parent],
-          [child]: value
-        }
-      }));
-    } else {
-      setFilters(prev => ({
-        ...prev,
-        [name]: value
-      }));
-    }
-    setCurrentPage(1); // Reset to first page when filtering
-  };
-
-  const handleDownloadPDF = () => {
-    const doc = new jsPDF();
-    doc.autoTable({ html: "#worker-table" });
-    doc.save("workers.pdf");
-  };
-
-  const handleDownloadExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(filteredData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "workers");
-    XLSX.writeFile(workbook, "workers.xlsx");
-  };
-
-  const toggleViewMode = () => {
-    setViewMode(prev => prev === "table" ? "cards" : "table");
-  };
-
-  const toggleFilterPanel = () => {
-    setIsFilterOpen(!isFilterOpen);
-  };
-
-  const handleWorkersPerPageChange = (e) => {
-    setWorkersPerPage(Number(e.target.value));
-    setCurrentPage(1); // Reset to first page when changing items per page
-  };
-
-  // Apply all filters and search
-  const filteredData = workerData.filter(worker => {
-    // Search query filter (search in any field)
-    const searchInFields = [
-      worker.first_name,
-      worker.last_name,
-      worker.created_by.phone,
-      worker.created_at,
-      worker.status
-    ];
+  const summaryMetrics = useMemo(() => {
+    const newLearnersLast30Days = learnerData.filter(learner => {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      return new Date(learner.created_at) >= thirtyDaysAgo;
+    }).length;
     
-    const matchesSearch = searchQuery === '' || 
-      searchInFields.some(field => 
-        field && field.toString().toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    
-    // Date range filter
-    let matchesDateRange = true;
-    if (filters.dateRange.start && filters.dateRange.end) {
-      const workerDate = new Date(worker.created_at);
-      const startDate = new Date(filters.dateRange.start);
-      const endDate = new Date(filters.dateRange.end);
-      endDate.setHours(23, 59, 59); // Include the full end date
-      matchesDateRange = workerDate >= startDate && workerDate <= endDate;
-    }
-    
-    // Status filter
-    const matchesStatus = filters.status === 'all' || worker.status === filters.status;
-    
-    return matchesSearch && matchesDateRange && matchesStatus;
-  });
+    return {
+      total: learnerData.length,
+      accepted: learnerData.filter(w => w.status === "accepted").length,
+      rejected: learnerData.filter(w => w.status === "rejected").length,
+      newLearnersLast30Days
+    };
+  }, [learnerData]);
 
-  // Calculate summary stats for the dashboard cards
-  const stats = {
-    totalWorkers: workerData.length,
-    activeWorkers: workerData.filter(w => w.status === "accepted").length, // Changed from "active" to "accepted"
-    inactiveWorkers: workerData.filter(w => w.status === "rejected").length, // Changed from "inactive" to "rejected"
-    recentWorkers: workerData.filter(w => {
-      const date = new Date(w.created_at);
-      const now = new Date();
-      const thirtyDaysAgo = new Date(now.setDate(now.getDate() - 30));
-      return date >= thirtyDaysAgo;
-    }).length
-  };
+  const currentLearners = filteredSortedData.slice(
+    (currentPage - 1) * learnersPerPage,
+    currentPage * learnersPerPage
+  );
 
-  // Pagination logic
-  const indexOfLastWorker = currentPage * workersPerPage;
-  const indexOfFirstWorker = indexOfLastWorker - workersPerPage;
-  const currentWorkers = filteredData.slice(indexOfFirstWorker, indexOfLastWorker);
-  const totalPages = Math.ceil(filteredData.length / workersPerPage);
-
-  const paginate = (pageNumber) => setCurrentPage(pageNumber);
-
-  // Generate pagination buttons
-  const renderPaginationButtons = () => {
-    // Always show first and last page, and a few pages around the current page
-    const maxPagesToShow = 5;
-    let pages = [];
-    
-    if (totalPages <= maxPagesToShow) {
-      // Show all pages if there are few
-      pages = Array.from({ length: totalPages }, (_, i) => i + 1);
-    } else {
-      // Show first, last, and pages around current
-      const leftSide = Math.floor(maxPagesToShow / 2);
-      const rightSide = maxPagesToShow - leftSide - 1;
-      
-      if (currentPage <= leftSide + 1) {
-        // Near the start
-        pages = Array.from({ length: maxPagesToShow - 1 }, (_, i) => i + 1);
-        pages.push("...");
-        pages.push(totalPages);
-      } else if (currentPage >= totalPages - rightSide) {
-        // Near the end
-        pages = [1, "..."];
-        const start = totalPages - maxPagesToShow + 2;
-        pages.push(...Array.from({ length: maxPagesToShow - 2 }, (_, i) => start + i));
-      } else {
-        // Somewhere in the middle
-        pages = [1, "..."];
-        const start = currentPage - Math.floor((maxPagesToShow - 4) / 2);
-        pages.push(...Array.from({ length: maxPagesToShow - 4 }, (_, i) => start + i));
-        pages.push("...");
-        pages.push(totalPages);
-      }
-    }
-    
-    return pages.map((page, index) => {
-      if (page === "...") {
-        return (
-          <span key={`ellipsis-${index}`} className="px-4 py-2 border text-sm font-medium bg-white text-gray-500">
-            ...
-          </span>
-        );
-      }
-      return (
-        <button
-          key={`page-${page}`}
-          onClick={() => paginate(page)}
-          className={`px-4 py-2 border text-sm font-medium ${
-            currentPage === page
-              ? "bg-indigo-600 text-white"
-              : "bg-white text-gray-500 hover:bg-gray-100"
-          }`}
-        >
-          {page}
-        </button>
-      );
-    });
-  };
-
-  // Get status badge color based on worker status
   const getStatusBadgeClass = (status) => {
-    switch(status?.toLowerCase()) {
-      case 'accepted':
-        return 'bg-green-100 text-green-800';
-      case 'rejected':
-        return 'bg-red-100 text-red-800';
+    switch (status?.toLowerCase()) {
+      case "accepted":
+        return "bg-green-600 text-white";
+      case "rejected":
+        return "bg-red-600 text-white";
       default:
-        return 'bg-gray-100 text-gray-800';
+        return "bg-gray-600 text-white";
     }
   };
 
   return (
-    <div className="p-4">
-      <h1 className="text-center text-black font-bold text-2xl capitalize mb-6">
-        Manage Community Workers
-      </h1>
-
-      {/* Dashboard Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-blue-500">
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-sm text-gray-500">Total Workers</p>
-              <p className="text-2xl text-blue-700 font-bold">{stats.totalWorkers}</p>
+    <ErrorBoundary>
+      <div className="min-h-screen bg-gradient-to-b from-blue-900 to-blue-950">
+        {/* Header Section */}
+        <div className="bg-blue-900 py-4 px-6 shadow-md">
+          <div className="max-w-7xl mx-auto flex justify-between items-center">
+            <div className="flex items-center">
+              <img 
+                src={logo} 
+                alt="NCSA Logo" 
+                className="h-12 mr-4"
+              />
+              <h1 className="text-white text-2xl font-bold">National Cyber Security Authority</h1>
             </div>
-            <FontAwesomeIcon icon={faUserTie} className="text-3xl text-blue-500" />
-          </div>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-green-500">
-  <div className="flex justify-between items-center">
-    <div>
-      <p className="text-sm text-gray-500">Accepted Workers</p>
-      <p className="text-2xl font-bold text-blue-700">{stats.activeWorkers}</p>
-    </div>
-    <FontAwesomeIcon icon={faUserCheck} className="text-3xl text-green-500" />
-  </div>
-</div>
-
-<div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-red-500">
-  <div className="flex justify-between items-center">
-    <div>
-      <p className="text-sm text-gray-500">Rejected Workers</p>
-      <p className="text-2xl font-bold text-blue-700">{stats.inactiveWorkers}</p>
-    </div>
-    <FontAwesomeIcon icon={faUserTimes} className="text-3xl text-red-500" />
-  </div>
-</div>
-
-        
-        <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-purple-500">
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-sm text-gray-500">New (30 days)</p>
-              <p className="text-2xl font-bold text-blue-700">{stats.recentWorkers}</p>
-            </div>
-            <FontAwesomeIcon icon={faCalendarAlt} className="text-3xl text-purple-500" />
-          </div>
-        </div>
-      </div>
-
-      {/* Action Buttons and Search */}
-      <div className="bg-white p-4 rounded-lg shadow-md mb-6">
-        <div className="flex flex-col md:flex-row justify-between mb-4 gap-4">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Link
-              to="/admin/createWorker"
-              className="px-4 py-2 bg-blue-500 text-white rounded flex items-center justify-center gap-2 hover:bg-blue-600 transition"
-            >
-              <FontAwesomeIcon icon={faPlus} />
-              <span>Create New Worker</span>
-            </Link>
-            
-            <div className="flex gap-2">
-              <button
-                onClick={handleDownloadPDF}
-                className="px-4 py-2 bg-green-500 text-white rounded flex items-center justify-center gap-2 hover:bg-green-600 transition"
-              >
-                <FontAwesomeIcon icon={faDownload} />
-                <span>PDF</span>
+            <div className="flex space-x-4">
+              <button className="text-white hover:text-blue-200 transition">
+                <FontAwesomeIcon icon={faSearch} size="lg" />
               </button>
-              <button
-                onClick={handleDownloadExcel}
-                className="px-4 py-2 bg-yellow-500 text-white rounded flex items-center justify-center gap-2 hover:bg-yellow-600 transition"
-              >
-                <FontAwesomeIcon icon={faDownload} />
-                <span>Excel</span>
+              <button className="text-white hover:text-blue-200 transition">
+                <FontAwesomeIcon icon={faEnvelope} size="lg" />
               </button>
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              onClick={toggleFilterPanel}
-              className="px-4 py-2 bg-gray-200 text-gray-700 rounded flex items-center justify-center gap-2 hover:bg-gray-300 transition"
-            >
-              <FontAwesomeIcon icon={faFilter} />
-              <span>Filters</span>
-            </button>
-            
-            <button
-              onClick={toggleViewMode}
-              className="px-4 py-2 bg-gray-200 text-gray-700 rounded flex items-center justify-center gap-2 hover:bg-gray-300 transition"
-            >
-              <FontAwesomeIcon icon={viewMode === "table" ? faThLarge : faTable} />
-              <span>{viewMode === "table" ? "Card View" : "Table View"}</span>
-            </button>
-            
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                <FontAwesomeIcon icon={faSearch} className="text-gray-400" />
+        {/* Main Content */}
+        <div className="p-6">
+          <div className="max-w-7xl mx-auto">
+            {/* Dashboard Header */}
+            <div className="mb-8 p-8 bg-white bg-opacity-5 rounded-2xl shadow-lg border border-white border-opacity-20 text-center">
+              <h1 className="text-white font-bold text-4xl mb-4">
+                Learner Management Dashboard
+              </h1>
+              <p className="text-gray-200 text-lg max-w-3xl mx-auto">
+                Manage and monitor cybersecurity learners with advanced analytics
+              </p>
+            </div>
+
+            {/* Message Alert */}
+            {message && (
+              <div className={`text-center py-4 px-6 mb-8 rounded-2xl shadow-lg border border-white border-opacity-20 ${
+                messageType === "success" 
+                  ? "bg-green-600 text-white" 
+                  : "bg-red-600 text-white"
+              }`}>
+                {message}
               </div>
-              <input
-                type="text"
-                placeholder="Search in any field..."
-                value={searchQuery}
-                onChange={handleSearchChange}
-                className="pl-10 px-4 py-2 bg-white text-black border rounded-full w-full"
+            )}
+
+            {/* Summary Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <SummaryCard 
+                icon={faUsers} 
+                title="Total Learners" 
+                value={summaryMetrics.total} 
+                bgColor="bg-blue-800" 
+                iconColor="text-blue-300"
+              />
+              <SummaryCard 
+                icon={faUserCheck} 
+                title="Accepted" 
+                value={summaryMetrics.accepted} 
+                bgColor="bg-blue-700" 
+                iconColor="text-blue-200"
+              />
+              <SummaryCard 
+                icon={faUserTimes} 
+                title="Rejected" 
+                value={summaryMetrics.rejected} 
+                bgColor="bg-blue-800" 
+                iconColor="text-blue-300"
+              />
+              <SummaryCard 
+                icon={faCalendarAlt} 
+                title="New Learners (30d)" 
+                value={summaryMetrics.newLearnersLast30Days} 
+                bgColor="bg-blue-700" 
+                iconColor="text-blue-200"
               />
             </div>
-          </div>
-        </div>
-        
-        {/* Filter Panel */}
-        {isFilterOpen && (
-          <div className="bg-gray-100 p-4 rounded-lg mt-2 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-              <input
-                type="date"
-                name="dateRange.start"
-                value={filters.dateRange.start}
-                onChange={handleFilterChange}
-                className="w-full text-gray-500 px-3 py-2 border rounded-md"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-              <input
-                type="date"
-                name="dateRange.end"
-                value={filters.dateRange.end}
-                onChange={handleFilterChange}
-                className="w-full text-gray-500 px-3 py-2 border rounded-md"
-              />
-            </div>
-        
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-              <select
-                name="status"
-                value={filters.status}
-                onChange={handleFilterChange}
-                className="w-full text-gray-500 px-3 py-2 border rounded-md"
-              >
-                <option value="all">All Statuses</option>
-                <option value="accepted">Accepted</option>
-                <option value="rejected">Rejected</option>
-              </select>
-            </div>
-          </div>
-        </div>
-        )}
-        
-        {/* Results count and items per page */}
-        <div className="flex flex-col sm:flex-row justify-between items-center mb-2">
-          <div className="text-sm text-gray-500 mb-2 sm:mb-0">
-            Showing {indexOfFirstWorker + 1}-{Math.min(indexOfLastWorker, filteredData.length)} of {filteredData.length} results
-          </div>
-          <div className="flex items-center">
-            <label className="text-sm text-gray-500 mr-2">Items per page:</label>
-            <select
-              value={workersPerPage}
-              onChange={handleWorkersPerPageChange}
-              className="px-2 text-gray-500 py-1 border rounded text-sm"
-            >
-              <option value={5}>5</option>
-              <option value={10}>10</option>
-              <option value={30}>30</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
-          </div>
-        </div>
-      </div>
 
-      {/* Table View */}
-      {viewMode === "table" && (
-        <div className="relative overflow-x-auto shadow-md sm:rounded-lg bg-white">
-          <table
-            id="worker-table"
-            className="min-w-full text-sm text-left text-gray-500"
-          >
-            <thead className="text-xs text-gray-700 uppercase bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3">Firstname</th>
-                <th scope="col" className="px-6 py-3">Lastname</th>
-                <th scope="col" className="px-6 py-3">Phone</th>
-                <th scope="col" className="px-6 py-3">Status</th>
-                <th scope="col" className="px-6 py-3">Created Date</th>
-                <th scope="col" className="px-6 py-3">Action</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {currentWorkers.length > 0 ? (
-                currentWorkers.map((worker) => (
-                  <tr key={worker.id} className="bg-white border-b hover:bg-gray-50">
-                    <td className="px-6 py-4 font-medium">{worker.first_name}</td>
-                    <td className="px-6 py-4 font-medium">{worker.last_name}</td>
-                    <td className="px-6 py-4 font-medium">{worker.created_by.phone}</td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusBadgeClass(worker.status)}`}>
-                        {worker.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      {worker.created_at
-                        ? new Date(worker.created_at).toLocaleDateString()
-                        : "N/A"}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center space-x-4">
-                        <Link to={`/admin/viewWorker/${worker.id}`} className="text-blue-500 hover:text-blue-700 transition">
-                          <FontAwesomeIcon icon={faEye} className="mr-1" />
-                          <span className="hidden sm:inline">View</span>
-                        </Link>
-                        <Link to={`/admin/editWorker/${worker.id}`} className="text-green-500 hover:text-green-700 transition">
-                          <FontAwesomeIcon icon={faEdit} className="mr-1" />
-                          <span className="hidden sm:inline">Edit</span>
-                        </Link>
-                        <button 
-                          onClick={() => handleDelete(worker.id)} 
-                          className="text-red-500 hover:text-red-700 transition cursor-pointer"
-                        >
-                          <FontAwesomeIcon icon={faTrash} className="mr-1" />
-                          <span className="hidden sm:inline">Delete</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="6" className="px-6 py-4 text-center">
-                    No workers found
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Card View */}
-      {viewMode === "cards" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {currentWorkers.length > 0 ? (
-            currentWorkers.map((worker) => (
-              <div key={worker.id} className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition duration-300">
-                <div className="p-4 border-b">
-                  <h3 className="text-lg font-semibold text-gray-800">{worker.first_name} {worker.last_name}</h3>
-                  <div className="flex justify-between items-center mt-1">
-                    <p className="text-sm text-gray-500">{worker.created_by.phone}</p>
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusBadgeClass(worker.status)}`}>
-                      {worker.status}
-                    </span>
+            {/* Learner Management Section */}
+            <div className="bg-white bg-opacity-5 rounded-2xl shadow-lg p-8 border border-white border-opacity-20 mb-8">
+              {/* Search and Filter Controls */}
+              <div className="flex flex-col items-center gap-6 mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 w-full max-w-4xl">
+                  <div className="relative col-span-1 sm:col-span-2">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                      <FontAwesomeIcon icon={faSearch} className="text-gray-300" />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Search learners..."
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      className="pl-12 pr-4 py-3 w-full text-white bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-300 backdrop-blur-sm"
+                    />
                   </div>
-                </div>
-                <div className="p-4">
-                  <div className="mb-4">
-                    <p className="text-sm text-gray-700">
-                      <FontAwesomeIcon icon={faCalendarAlt} className="mr-2 text-indigo-500" />
-                      {worker.created_at
-                        ? new Date(worker.created_at).toLocaleDateString()
-                        : "N/A"}
-                    </p>
-                  </div>
-                  <div className="flex justify-between">
-                    <Link to={`/admin/viewWorker/${worker.id}`} className="px-3 py-1 bg-blue-500 text-white rounded-full text-sm hover:bg-blue-600 transition">
-                      <FontAwesomeIcon icon={faEye} className="mr-1" />
-                      View
-                    </Link>
-                    <Link to={`/admin/editWorker/${worker.id}`} className="px-3 py-1 bg-green-500 text-white rounded-full text-sm hover:bg-green-600 transition">
-                      <FontAwesomeIcon icon={faEdit} className="mr-1" />
-                      Edit
-                    </Link>
-                    <button 
-                      onClick={() => handleDelete(worker.id)} 
-                      className="px-3 py-1 bg-red-500 text-white rounded-full text-sm hover:bg-red-600 transition"
+                  
+                  <div className="relative">
+                    <button
+                      onClick={() => setFilterMenuVisible(!filterMenuVisible)}
+                      className="py-3 bg-blue-600 px-6 rounded-xl text-white flex items-center justify-center hover:bg-blue-700 transition duration-300 w-full shadow"
                     >
-                      <FontAwesomeIcon icon={faTrash} className="mr-1" />
-                      Delete
+                      <FontAwesomeIcon icon={faFilter} className="mr-2" />
+                      Filters
+                    </button>
+                    {filterMenuVisible && (
+                      <div className="absolute right-0 mt-2 bg-blue-800 text-white shadow-2xl rounded-2xl p-6 z-20 border border-blue-600 w-72">
+                        <h4 className="font-bold mb-4 pb-3 border-b border-blue-600 text-lg">Advanced Filters</h4>
+                        
+                        <div className="mb-4">
+                          <label className="block text-sm font-medium mb-2">Date From</label>
+                          <input
+                            type="date"
+                            value={filters.dateFrom}
+                            onChange={e => setFilters({...filters, dateFrom: e.target.value})}
+                            className="w-full px-4 py-3 bg-blue-900 border border-blue-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-300 text-white"
+                          />
+                        </div>
+                        
+                        <div className="mb-4">
+                          <label className="block text-sm font-medium mb-2">Date To</label>
+                          <input
+                            type="date"
+                            value={filters.dateTo}
+                            onChange={e => setFilters({...filters, dateTo: e.target.value})}
+                            className="w-full px-4 py-3 bg-blue-900 border border-blue-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-300 text-white"
+                          />
+                        </div>
+                        
+                        <div className="mb-4">
+                          <label className="block text-sm font-medium mb-2">Status</label>
+                          <select
+                            value={filters.status}
+                            onChange={e => setFilters({...filters, status: e.target.value})}
+                            className="w-full px-4 py-3 bg-blue-900 border border-blue-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-300 text-white"
+                          >
+                            <option value="all">All Statuses</option>
+                            <option value="accepted">Accepted</option>
+                            <option value="rejected">Rejected</option>
+                          </select>
+                        </div>
+                        
+                        <div className="flex justify-between mt-6">
+                          <button
+                            onClick={() => {
+                              setFilters({
+                                dateFrom: '',
+                                dateTo: '',
+                                status: 'all',
+                                sortField: 'created_at',
+                                sortDirection: 'desc'
+                              });
+                              setFilterMenuVisible(false);
+                            }}
+                            className="px-4 py-2 bg-blue-900 text-white rounded-xl hover:bg-blue-800 transition"
+                          >
+                            Reset
+                          </button>
+                          <button
+                            onClick={() => setFilterMenuVisible(false)}
+                            className="px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition shadow"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="relative">
+                    <button
+                      onClick={() => setDownloadMenuVisible(!downloadMenuVisible)}
+                      className="py-3 bg-blue-600 px-6 rounded-xl text-white flex items-center justify-center hover:bg-blue-700 transition duration-300 w-full shadow"
+                    >
+                      <FontAwesomeIcon icon={faDownload} className="mr-2" />
+                      Export
+                    </button>
+                    {downloadMenuVisible && (
+                      <div className="absolute right-0 mt-2 bg-blue-800 text-white shadow-2xl rounded-2xl p-3 z-20 border border-blue-600 w-36">
+                        {Object.keys(handleDownload).map(format => (
+                          <button
+                            key={format}
+                            onClick={() => {
+                              handleDownload[format]();
+                              setDownloadMenuVisible(false);
+                            }}
+                            className="block w-full px-4 py-3 text-left hover:bg-blue-700 rounded-xl transition"
+                          >
+                            {format}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  
+                  {/* <Link 
+                    to="/admin/createLearner" 
+                    className="py-3 bg-green-600 px-6 rounded-xl text-white flex items-center justify-center hover:bg-green-700 transition duration-300 shadow"
+                  >
+                    <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                    Add Learner
+                  </Link> */}
+                </div>
+              </div>
+
+              {/* View Mode Toggle */}
+              <div className="flex justify-center mb-6">
+                <div className="bg-blue-800 rounded-xl p-1 border border-blue-600">
+                  <button
+                    onClick={() => setViewMode("table")}
+                    className={`px-6 py-2 rounded-lg transition duration-200 ${
+                      viewMode === "table" 
+                        ? "bg-blue-500 text-white font-semibold" 
+                        : "text-white hover:bg-blue-700"
+                    }`}
+                  >
+                    Table View
+                  </button>
+                  <button
+                    onClick={() => setViewMode("cards")}
+                    className={`px-6 py-2 rounded-lg transition duration-200 ${
+                      viewMode === "cards" 
+                        ? "bg-blue-500 text-white font-semibold" 
+                        : "text-white hover:bg-blue-700"
+                    }`}
+                  >
+                    Card View
+                  </button>
+                </div>
+              </div>
+
+              {/* Learner Display */}
+              {viewMode === "table" ? (
+                <div className="overflow-x-auto">
+                  <table id="learner-table" className="w-full text-white">
+                    <thead>
+                      <tr className="border-b border-blue-600">
+                        <th className="text-left py-4 px-6 font-semibold">#</th>
+                        <th className="text-left py-4 px-6 font-semibold">Photo</th>
+                        <th className="text-left py-4 px-6 font-semibold">
+                          <button
+                            onClick={() => setFilters({
+                              ...filters,
+                              sortField: 'first_name',
+                              sortDirection: filters.sortField === 'first_name' && filters.sortDirection === 'asc' ? 'desc' : 'asc'
+                            })}
+                            className="flex items-center hover:text-blue-300 transition"
+                          >
+                            First Name
+                            <FontAwesomeIcon 
+                              icon={filters.sortField === 'first_name' ? 
+                                (filters.sortDirection === 'asc' ? faSortAmountUp : faSortAmountDown) : 
+                                faSortAmountDown
+                              } 
+                              className="ml-2 text-xs" 
+                            />
+                          </button>
+                        </th>
+                        <th className="text-left py-4 px-6 font-semibold">Last Name</th>
+                        <th className="text-left py-4 px-6 font-semibold">Phone</th>
+                        <th className="text-left py-4 px-6 font-semibold">Status</th>
+                        <th className="text-left py-4 px-6 font-semibold">Created At</th>
+                        <th className="text-center py-4 px-6 font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {currentLearners.map((learner, index) => (
+                        <tr 
+                          key={learner.id} 
+                          className="border-b border-blue-600 border-opacity-20 hover:bg-blue-900 hover:bg-opacity-20 transition duration-200"
+                        >
+                          <td className="py-4 px-6 font-medium">
+                            #{(currentPage - 1) * learnersPerPage + index + 1}
+                          </td>
+                          <td className="py-4 px-6">
+                            <LearnerProfilePicture learner={learner} size="small" />
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex items-center">
+                              <span className="ml-3">{learner.first_name}</span>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            {learner.last_name}
+                          </td>
+                          <td className="py-4 px-6">
+                            {learner.created_by?.phone_number || 'N/A'}
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className={`px-3 py-2 rounded-full text-xs font-medium ${getStatusBadgeClass(learner.status)}`}>
+                              {learner.status || 'N/A'}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6 text-gray-300">
+                            <div className="flex items-center">
+                              <FontAwesomeIcon icon={faCalendarAlt} className="mr-2" />
+                              {new Date(learner.created_at).toLocaleDateString()}
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex justify-center space-x-3">
+                              {/* <button
+                                onClick={() => navigate(`/admin/viewLearner/${learner.id}`)}
+                                className="text-blue-300 hover:text-blue-100 transition duration-200 p-2 rounded-full hover:bg-blue-700 hover:bg-opacity-30"
+                                title="View"
+                              >
+                                <FontAwesomeIcon icon={faEye} />
+                              </button> */}
+                              <button
+                                onClick={() => navigate(`/admin/editLearner/${learner.id}`)}
+                                className="text-green-300 hover:text-green-100 transition duration-200 p-2 rounded-full hover:bg-green-700 hover:bg-opacity-30"
+                                title="Edit"
+                              >
+                                <FontAwesomeIcon icon={faEdit} />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(learner.id)}
+                                className="text-red-300 hover:text-red-100 transition duration-200 p-2 rounded-full hover:bg-red-700 hover:bg-opacity-30"
+                                title="Delete"
+                              >
+                                <FontAwesomeIcon icon={faTrash} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {currentLearners.map((learner, index) => (
+                    <div 
+                      key={learner.id} 
+                      className="bg-white bg-opacity-5 rounded-2xl p-6 border border-white border-opacity-20 hover:bg-opacity-10 transition-all duration-300 transform hover:scale-[1.02]"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="text-white font-bold text-lg">
+                          #{(currentPage - 1) * learnersPerPage + index + 1}
+                        </div>
+                        <div className="flex space-x-2">
+                          <button
+                            onClick={() => navigate(`/admin/editLearner/${learner.id}`)}
+                            className="text-blue-300 hover:text-blue-100 transition duration-200 p-2 rounded-full hover:bg-white hover:bg-opacity-20"
+                            title="Edit"
+                          >
+                            <FontAwesomeIcon icon={faEdit} />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(learner.id)}
+                            className="text-red-300 hover:text-red-100 transition duration-200 p-2 rounded-full hover:bg-white hover:bg-opacity-20"
+                            title="Delete"
+                          >
+                            <FontAwesomeIcon icon={faTrash} />
+                          </button>
+                        </div>
+                      </div>
+                      
+                      <div className="flex flex-col items-center mb-4">
+                        <LearnerProfilePicture learner={learner} size="large" className="mb-3" />
+                        <h3 className="text-white font-semibold text-lg text-center">
+                          {learner.first_name} {learner.last_name}
+                        </h3>
+                      </div>
+                      
+                      <div className="space-y-3">
+                        <div className="flex items-center text-gray-200">
+                          <FontAwesomeIcon icon={faUsers} className="mr-3 text-green-300" />
+                          <span className="text-sm">{learner.created_by?.phone_number || 'N/A'}</span>
+                        </div>
+                        
+                        <div className="flex items-center justify-between">
+                          <span className={`px-3 py-2 rounded-full text-xs font-medium ${getStatusBadgeClass(learner.status)}`}>
+                            {learner.status || 'N/A'}
+                          </span>
+                        </div>
+                        
+                        <div className="flex items-center text-gray-300 text-xs">
+                          <FontAwesomeIcon icon={faCalendarAlt} className="mr-2" />
+                          <span>{new Date(learner.created_at).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Pagination */}
+              {filteredSortedData.length > learnersPerPage && (
+                <div className="flex flex-col sm:flex-row justify-between items-center mt-8 pt-6 border-t border-blue-600 border-opacity-20">
+                  <div className="flex items-center space-x-4 mb-4 sm:mb-0">
+                    <label className="text-white text-sm font-medium">
+                      Learners per page:
+                    </label>
+                    <select
+                      value={learnersPerPage}
+                      onChange={e => {
+                        setLearnersPerPage(Number(e.target.value));
+                        setCurrentPage(1);
+                      }}
+                      className="px-3 py-2 bg-blue-800 border border-blue-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    >
+                      <option value={6}>6</option>
+                      <option value={12}>12</option>
+                      <option value={24}>24</option>
+                      <option value={48}>48</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage(currentPage - 1)}
+                      className="px-4 py-2 bg-blue-800 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                    >
+                      Previous
+                    </button>
+                    
+                    <div className="flex space-x-1">
+                      {Array.from({ length: Math.ceil(filteredSortedData.length / learnersPerPage) }, (_, i) => i + 1)
+                        .filter(page => {
+                          const totalPages = Math.ceil(filteredSortedData.length / learnersPerPage);
+                          return page === 1 || page === totalPages || (page >= currentPage - 2 && page <= currentPage + 2);
+                        })
+                        .map((page, index, array) => (
+                          <React.Fragment key={page}>
+                            {index > 0 && array[index - 1] !== page - 1 && (
+                              <span className="px-3 py-2 text-white">...</span>
+                            )}
+                            <button
+                              onClick={() => setCurrentPage(page)}
+                              className={`px-3 py-2 rounded-lg transition ${
+                                currentPage === page
+                                  ? "bg-blue-500 text-white font-semibold"
+                                  : "bg-blue-800 text-white hover:bg-blue-700"
+                              }`}
+                            >
+                              {page}
+                            </button>
+                          </React.Fragment>
+                        ))}
+                    </div>
+                    
+                    <button
+                      disabled={currentPage === Math.ceil(filteredSortedData.length / learnersPerPage)}
+                      onClick={() => setCurrentPage(currentPage + 1)}
+                      className="px-4 py-2 bg-blue-800 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                    >
+                      Next
                     </button>
                   </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="col-span-full text-center p-8 bg-white rounded-lg shadow">
-              <p className="text-gray-500">No workers found</p>
-            </div>
-          )}
-        </div>
-      )}
 
-      {/* Pagination Controls */}
-      {totalPages > 0 && (
-        <div className="flex justify-center mt-6">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => paginate(1)}
-              disabled={currentPage === 1}
-              className={`px-3 py-1 border rounded ${
-                currentPage === 1 
-                  ? "bg-gray-100 text-gray-400 cursor-not-allowed" 
-                  : "bg-white text-indigo-600 hover:bg-indigo-50"
-              }`}
-            >
-              First
-            </button>
-            
-            <button
-              onClick={() => paginate(currentPage - 1)}
-              disabled={currentPage === 1}
-              className={`px-3 py-1 border rounded ${
-                currentPage === 1 
-                  ? "bg-gray-100 text-gray-400 cursor-not-allowed" 
-                  : "bg-white text-indigo-600 hover:bg-indigo-50"
-              }`}
-            >
-              Prev
-            </button>
-            
-            <div className="flex">{renderPaginationButtons()}</div>
-            
-            <button
-              onClick={() => paginate(currentPage + 1)}
-              disabled={currentPage === totalPages}
-              className={`px-3 py-1 border rounded ${
-                currentPage === totalPages 
-                  ? "bg-gray-100 text-gray-400 cursor-not-allowed" 
-                  : "bg-white text-indigo-600 hover:bg-indigo-50"
-              }`}
-            >
-              Next
-            </button>
-            
-            <button
-              onClick={() => paginate(totalPages)}
-              disabled={currentPage === totalPages}
-              className={`px-3 py-1 border rounded ${
-                currentPage === totalPages 
-                  ? "bg-gray-100 text-gray-400 cursor-not-allowed" 
-                  : "bg-white text-indigo-600 hover:bg-indigo-50"
-              }`}
-            >
-              Last
-            </button>
+                  <div className="text-white text-sm mt-4 sm:mt-0">
+                    Showing {(currentPage - 1) * learnersPerPage + 1} to {Math.min(currentPage * learnersPerPage, filteredSortedData.length)} of {filteredSortedData.length} learners
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Empty State */}
+            {filteredSortedData.length === 0 && (
+              <div className="bg-white bg-opacity-5 p-12 rounded-2xl shadow-lg border border-white border-opacity-20 text-center">
+                <FontAwesomeIcon icon={faUsers} className="text-6xl text-gray-400 mb-6" />
+                <h3 className="text-2xl font-bold text-white mb-4">
+                  {learnerData.length === 0 ? "No Learners Found" : "No Matching Results"}
+                </h3>
+                <p className="text-gray-300 text-lg mb-6">
+                  {learnerData.length === 0 
+                    ? "Start building your learner records by adding the first learner."
+                    : "Try adjusting your search criteria or filters to find what you're looking for."
+                  }
+                </p>
+                {learnerData.length === 0 ? (
+                  <Link 
+                    to="/admin/createLearner" 
+                    className="inline-flex items-center px-6 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 transition duration-300 shadow"
+                  >
+                    <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                    Add First Learner
+                  </Link>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setSearchQuery("");
+                      setFilters({
+                        dateFrom: '',
+                        dateTo: '',
+                        status: 'all',
+                        sortField: 'created_at',
+                        sortDirection: 'desc'
+                      });
+                    }}
+                    className="inline-flex items-center px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition duration-300 shadow"
+                  >
+                    <FontAwesomeIcon icon={faSearch} className="mr-2" />
+                    Clear Filters
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
-      )}
-    </div>
+
+        {/* Footer */}
+        <div className="bg-blue-900 py-8 px-6 text-white">
+          <div className="max-w-7xl mx-auto">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              <div>
+                <h3 className="text-xl font-bold mb-4">National Cyber Security Authority</h3>
+                <p className="text-blue-200">
+                  Securing Rwanda's digital landscape through comprehensive cybersecurity measures.
+                </p>
+              </div>
+              <div>
+                <h3 className="text-xl font-bold mb-4">Contact Us</h3>
+                <p className="text-blue-200">8 KG 7 St, Kacyiru, Kigali-Rwanda</p>
+                <p className="text-blue-200">info@ncsa.gov.rw</p>
+                <p className="text-blue-200">Telecom House, 5th Floor</p>
+              </div>
+              <div>
+                <h3 className="text-xl font-bold mb-4">Quick Links</h3>
+                <ul className="space-y-2">
+                  <li><a href="#" className="text-blue-200 hover:text-white transition">Home</a></li>
+                  <li><a href="#" className="text-blue-200 hover:text-white transition">About NCSA</a></li>
+                  <li><a href="#" className="text-blue-200 hover:text-white transition">Documentation</a></li>
+                  <li><a href="#" className="text-blue-200 hover:text-white transition">Report Incident</a></li>
+                </ul>
+              </div>
+            </div>
+            <div className="border-t border-blue-700 mt-8 pt-6 text-center text-blue-200">
+              <p>© {new Date().getFullYear()} National Cyber Security Authority. All rights reserved.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </ErrorBoundary>
   );
 }
 
-export default ManageWorkers;
+export default ManageLearners;

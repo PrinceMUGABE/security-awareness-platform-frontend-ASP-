@@ -1,588 +1,824 @@
+/* eslint-disable react/no-unescaped-entities */
+/* eslint-disable react/prop-types */
 /* eslint-disable no-unused-vars */
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 import * as XLSX from "xlsx";
-// Import FontAwesome icons
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  faEye, 
-  faEdit, 
-  faTrash, 
-  faTable, 
-  faThLarge, 
-  faFilter, 
-  faDownload, 
-  faPlus,
-  faSearch,
-  faChartBar,
-  faCalendarAlt,
-  faUserFriends
+  faEdit, faTrash, faDownload, faSearch, faBook, faChartPie, 
+  faPlus, faFilter, faCalendarAlt, faFileAlt, faUsers,
+  faUserShield, faUserGraduate, faSortAmountDown, faSortAmountUp, faEnvelope
 } from "@fortawesome/free-solid-svg-icons";
+import { ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import logo from "../../../assets/pictures/Logo.png";
+
+// NCSA Color Scheme
+const NCSA_COLORS = {
+  primary: '#003366',       // Dark blue
+  secondary: '#0055A4',     // Medium blue
+  accent: '#0077CC',        // Light blue
+  light: '#E6F0FA',         // Very light blue
+  white: '#FFFFFF',
+  dark: '#001A33'
+};
+
+const COLORS = [NCSA_COLORS.accent, NCSA_COLORS.secondary, '#4ECDC4', '#95E1D3'];
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 text-white bg-red-900 bg-opacity-20 backdrop-blur-md rounded-2xl border border-white border-opacity-30">
+          <h3 className="font-semibold text-lg mb-3">Something went wrong</h3>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="px-6 py-3 bg-white bg-opacity-80 hover:bg-opacity-90 text-gray-800 font-semibold rounded-xl transition-all duration-300"
+          >
+            Refresh Page
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const SummaryCard = ({ icon, title, value, bgColor, iconColor }) => (
+  <div className={`${bgColor} rounded-2xl shadow-lg p-6 border border-white border-opacity-20 flex flex-col items-center text-center transform hover:scale-105 transition-all duration-300`}>
+    <div className={`${iconColor} bg-white bg-opacity-20 p-4 rounded-full mb-4`}>
+      <FontAwesomeIcon icon={icon} size="xl" />
+    </div>
+    <div>
+      <p className="text-gray-200 text-sm mb-2 font-medium">{title}</p>
+      <p className="text-3xl font-bold text-white">{value}</p>
+    </div>
+  </div>
+);
+
+const TrainingCard = ({ training, index, currentPage, trainingsPerPage, onEdit, onDelete }) => {
+  return (
+    <div className="bg-white bg-opacity-5 rounded-2xl p-6 border border-white border-opacity-20 hover:bg-opacity-10 transition-all duration-300 transform hover:scale-[1.02]">
+      <div className="flex items-center justify-between mb-4">
+        <div className="text-white font-bold text-lg">
+          #{(currentPage - 1) * trainingsPerPage + index + 1}
+        </div>
+        <div className="flex space-x-2">
+          <button
+            onClick={() => onEdit(training.id)}
+            className="text-blue-300 hover:text-blue-100 transition duration-200 p-2 rounded-full hover:bg-white hover:bg-opacity-20"
+            title="Edit"
+          >
+            <FontAwesomeIcon icon={faEdit} />
+          </button>
+          <button
+            onClick={() => onDelete(training.id)}
+            className="text-red-300 hover:text-red-100 transition duration-200 p-2 rounded-full hover:bg-white hover:bg-opacity-20"
+            title="Delete"
+          >
+            <FontAwesomeIcon icon={faTrash} />
+          </button>
+        </div>
+      </div>
+      
+      <div className="space-y-3">
+        <div className="flex items-center text-gray-200">
+          <FontAwesomeIcon icon={faBook} className="mr-3 text-blue-300" />
+          <span className="text-sm font-medium">{training.name}</span>
+        </div>
+        
+        <div className="flex items-center text-gray-200">
+          <FontAwesomeIcon icon={faUsers} className="mr-3 text-green-300" />
+          <span className="text-sm">{training.modules?.length || 0} Modules</span>
+        </div>
+        
+        <div className="flex items-center justify-between">
+          <span className="px-3 py-2 rounded-full text-xs font-medium bg-blue-600 text-white">
+            <FontAwesomeIcon icon={faFileAlt} className="mr-2" />
+            {training.created_by?.phone_number || 'System'}
+          </span>
+        </div>
+        
+        <div className="flex items-center text-gray-300 text-xs">
+          <FontAwesomeIcon icon={faCalendarAlt} className="mr-2" />
+          <span>{new Date(training.created_at).toLocaleDateString()}</span>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 function ManageTrainings() {
   const [trainingData, setTrainingData] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [trainingsPerPage, setTrainingsPerPage] = useState(5);
+  const [trainingsPerPage, setTrainingsPerPage] = useState(6);
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState("table"); // "table" or "cards"
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [viewMode, setViewMode] = useState("grid");
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
+  const [downloadMenuVisible, setDownloadMenuVisible] = useState(false);
+  const [filterMenuVisible, setFilterMenuVisible] = useState(false);
   const [filters, setFilters] = useState({
-    dateRange: { start: "", end: "" },
-    status: "all"
+    dateFrom: '',
+    dateTo: '',
+    sortField: 'created_at',
+    sortDirection: 'desc'
   });
   const navigate = useNavigate();
-
-  const storedUserData = localStorage.getItem("userData");
-  const accessToken = storedUserData ? JSON.parse(storedUserData).access_token : null;
+  const token = localStorage.getItem("token");
 
   useEffect(() => {
+    const storedUserData = localStorage.getItem("userData");
+    const accessToken = storedUserData ? JSON.parse(storedUserData).access_token : null;
     if (!accessToken) {
-      alert("Unauthorized! Please log in again.");
       navigate("/login");
+      return;
     }
-  }, [accessToken, navigate]);
-
-  const axiosConfig = {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-  };
+    handleFetch();
+  }, [navigate]);
 
   const handleFetch = async () => {
     try {
-      const res = await axios.get("http://127.0.0.1:8000/training/trainings/", axiosConfig);
-      if (Array.isArray(res.data)) {
-        setTrainingData(res.data);
-      } else {
-        setTrainingData([]);
-      }
+      const res = await axios.get("http://127.0.0.1:8000/training/trainings/", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      console.log('Retrieved trainings: ', res.data);
+      setTrainingData(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      if (err.response && err.response.status === 401) {
-        alert("Session expired. Please log in again.");
-        navigate("/login");
-      }
+      console.error("Error fetching trainings:", err);
+      setMessage("Failed to load trainings. Please try again.");
+      setMessageType("error");
     }
   };
-
-  useEffect(() => {
-    if (accessToken) {
-      handleFetch();
-    }
-  }, [accessToken]);
 
   const handleDelete = async (id) => {
-    const confirmDelete = window.confirm("Do you want to delete this training?");
-    if (confirmDelete) {
-      try {
-        const res = await axios.delete(
-          `http://127.0.0.1:8000/training/delete/${id}/`,
-          axiosConfig
-        );
-        if (res.status === 204) {
-          setTrainingData((prevData) => prevData.filter((training) => training.id !== id));
+    if (!window.confirm("Are you sure you want to delete this training?")) return;
+    try {
+      await axios.delete(`http://127.0.0.1:8000/training/delete/${id}/`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      await handleFetch();
+      setMessage("Training deleted successfully");
+      setMessageType("success");
+      setCurrentPage(1);
+    } catch (err) {
+      setMessage(err.response?.data.message || "An error occurred");
+      setMessageType("error");
+    }
+  };
+
+  const handleDownload = {
+    PDF: () => {
+      const doc = new jsPDF();
+      doc.autoTable({ html: '#training-table' });
+      doc.save('trainings.pdf');
+    },
+    Excel: () => {
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(filteredSortedData), "Trainings");
+      XLSX.writeFile(workbook, "trainings.xlsx");
+    }
+  };
+
+  const filteredSortedData = useMemo(() => {
+    return trainingData
+      .filter(training => {
+        const matchesSearch = [training.name, training.created_by?.phone_number, training.created_at]
+          .some(field => field?.toString().toLowerCase().includes(searchQuery.toLowerCase()));
+        
+        const createdDate = new Date(training.created_at);
+        const matchesDateFrom = !filters.dateFrom || createdDate >= new Date(filters.dateFrom);
+        const matchesDateTo = !filters.dateTo || createdDate <= new Date(filters.dateTo);
+        
+        return matchesSearch && matchesDateFrom && matchesDateTo;
+      })
+      .sort((a, b) => {
+        const fieldA = a[filters.sortField];
+        const fieldB = b[filters.sortField];
+        
+        if (filters.sortDirection === 'asc') {
+          return fieldA < fieldB ? -1 : fieldA > fieldB ? 1 : 0;
         } else {
-          alert("Failed to delete training");
+          return fieldA > fieldB ? -1 : fieldA < fieldB ? 1 : 0;
         }
-      } catch (err) {
-        alert("An error occurred while deleting the training");
-      }
-    }
-  };
+      });
+  }, [trainingData, searchQuery, filters]);
 
-  const handleSearchChange = (e) => {
-    setSearchQuery(e.target.value);
-    setCurrentPage(1); // Reset to first page when searching
-  };
+  const summaryMetrics = useMemo(() => {
+    const newTrainingsLast30Days = trainingData.filter(training => {
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      return new Date(training.created_at) >= thirtyDaysAgo;
+    }).length;
+    
+    const totalModules = trainingData.reduce((acc, training) => {
+      return acc + (training.modules?.length || 0);
+    }, 0);
+    
+    return {
+      total: trainingData.length,
+      totalModules,
+      avgModules: trainingData.length > 0 ? (totalModules / trainingData.length).toFixed(1) : 0,
+      newTrainingsLast30Days
+    };
+  }, [trainingData]);
 
-  const handleFilterChange = (e) => {
-    const { name, value } = e.target;
-    if (name.includes('.')) {
-      const [parent, child] = name.split('.');
-      setFilters(prev => ({
-        ...prev,
-        [parent]: {
-          ...prev[parent],
-          [child]: value
-        }
-      }));
-    } else {
-      setFilters(prev => ({
-        ...prev,
-        [name]: value
-      }));
-    }
-    setCurrentPage(1); // Reset to first page when filtering
-  };
+  const renderCharts = () => {
+    if (!trainingData.length) return null;
 
-  const handleDownloadPDF = () => {
-    const doc = new jsPDF();
-    doc.autoTable({ html: "#training-table" });
-    doc.save("trainings.pdf");
-  };
-
-  const handleDownloadExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(filteredData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "trainings");
-    XLSX.writeFile(workbook, "trainings.xlsx");
-  };
-
-  const toggleViewMode = () => {
-    setViewMode(prev => prev === "table" ? "cards" : "table");
-  };
-
-  const toggleFilterPanel = () => {
-    setIsFilterOpen(!isFilterOpen);
-  };
-
-  const handleTrainingsPerPageChange = (e) => {
-    setTrainingsPerPage(Number(e.target.value));
-    setCurrentPage(1); // Reset to first page when changing items per page
-  };
-
-  // Apply all filters and search
-  const filteredData = trainingData.filter(training => {
-    // Search query filter (search in any field)
-    const searchInFields = [
-      training.created_by.phone,
-      training.name,
-      training.created_at,
-      // Add any other searchable fields here
+    const modulesData = [
+      { name: 'Trainings', value: summaryMetrics.total },
+      { name: 'Total Modules', value: summaryMetrics.totalModules }
     ];
-    
-    const matchesSearch = searchQuery === '' || 
-      searchInFields.some(field => 
-        field && field.toString().toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    
-    // Date range filter
-    let matchesDateRange = true;
-    if (filters.dateRange.start && filters.dateRange.end) {
-      const trainingDate = new Date(training.created_at);
-      const startDate = new Date(filters.dateRange.start);
-      const endDate = new Date(filters.dateRange.end);
-      endDate.setHours(23, 59, 59); // Include the full end date
-      matchesDateRange = trainingDate >= startDate && trainingDate <= endDate;
-    }
-    
-    // Status filter (you would need to add a status field to your training data)
-    const matchesStatus = filters.status === 'all' || training.status === filters.status;
-    
-    return matchesSearch && matchesDateRange && matchesStatus;
-  });
 
-  // Calculate summary stats for the dashboard cards
-  const stats = {
-    totalTrainings: trainingData.length,
-    recentTrainings: trainingData.filter(t => {
-      const date = new Date(t.created_at);
-      const now = new Date();
-      const thirtyDaysAgo = new Date(now.setDate(now.getDate() - 30));
-      return date >= thirtyDaysAgo;
-    }).length,
-    uniqueCreators: new Set(trainingData.map(t => t.created_by.phone)).size
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className={`bg-white bg-opacity-5 p-8 rounded-2xl shadow-lg border border-white border-opacity-20 h-80`}>
+          <h3 className="text-lg font-bold mb-6 text-white flex items-center justify-center">
+            <FontAwesomeIcon icon={faChartPie} className="mr-3 text-blue-300" />
+            Training Distribution
+          </h3>
+          <ResponsiveContainer>
+            <PieChart>
+              <Pie 
+                data={modulesData} 
+                dataKey="value" 
+                nameKey="name" 
+                cx="50%" 
+                cy="50%" 
+                outerRadius={90}
+                label={{
+                  position: 'outside',
+                  offset: 15,
+                  fill: NCSA_COLORS.white,
+                  fontSize: 12
+                }}
+              >
+                {modulesData.map((_, index) => (
+                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                ))}
+              </Pie>
+              <Tooltip 
+                contentStyle={{ 
+                  backgroundColor: NCSA_COLORS.dark, 
+                  borderColor: NCSA_COLORS.accent,
+                  color: NCSA_COLORS.white,
+                  borderRadius: '8px'
+                }} 
+              />
+              <Legend 
+                verticalAlign="bottom" 
+                height={36} 
+                wrapperStyle={{ color: NCSA_COLORS.white, fontSize: '12px' }} 
+              />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className={`bg-white bg-opacity-5 p-8 rounded-2xl shadow-lg border border-white border-opacity-20 h-80`}>
+          <h3 className="text-lg font-bold mb-6 text-white flex items-center justify-center">
+            <FontAwesomeIcon icon={faBook} className="mr-3 text-green-300" />
+            Training Growth
+          </h3>
+          <ResponsiveContainer>
+            <BarChart data={modulesData}>
+              <CartesianGrid strokeDasharray="3 3" stroke={NCSA_COLORS.accent} opacity={0.3} />
+              <XAxis 
+                dataKey="name" 
+                tick={{ fontSize: 12, fill: NCSA_COLORS.white }}
+                axisLine={{ stroke: NCSA_COLORS.accent, opacity: 0.5 }}
+              />
+              <YAxis 
+                tick={{ fontSize: 12, fill: NCSA_COLORS.white }}
+                axisLine={{ stroke: NCSA_COLORS.accent, opacity: 0.5 }}
+              />
+              <Tooltip 
+                contentStyle={{ 
+                  backgroundColor: NCSA_COLORS.dark,
+                  borderColor: NCSA_COLORS.accent,
+                  color: NCSA_COLORS.white,
+                  borderRadius: '8px'
+                }} 
+              />
+              <Bar dataKey="value" fill={NCSA_COLORS.accent} radius={[8, 8, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    );
   };
 
-  // Pagination logic
-  const indexOfLastTraining = currentPage * trainingsPerPage;
-  const indexOfFirstTraining = indexOfLastTraining - trainingsPerPage;
-  const currentTrainings = filteredData.slice(indexOfFirstTraining, indexOfLastTraining);
-  const totalPages = Math.ceil(filteredData.length / trainingsPerPage);
-
-  const paginate = (pageNumber) => setCurrentPage(pageNumber);
-
-  // Generate pagination buttons
-  const renderPaginationButtons = () => {
-    // Always show first and last page, and a few pages around the current page
-    const maxPagesToShow = 5;
-    let pages = [];
-    
-    if (totalPages <= maxPagesToShow) {
-      // Show all pages if there are few
-      pages = Array.from({ length: totalPages }, (_, i) => i + 1);
-    } else {
-      // Show first, last, and pages around current
-      const leftSide = Math.floor(maxPagesToShow / 2);
-      const rightSide = maxPagesToShow - leftSide - 1;
-      
-      if (currentPage <= leftSide + 1) {
-        // Near the start
-        pages = Array.from({ length: maxPagesToShow - 1 }, (_, i) => i + 1);
-        pages.push("...");
-        pages.push(totalPages);
-      } else if (currentPage >= totalPages - rightSide) {
-        // Near the end
-        pages = [1, "..."];
-        const start = totalPages - maxPagesToShow + 2;
-        pages.push(...Array.from({ length: maxPagesToShow - 2 }, (_, i) => start + i));
-      } else {
-        // Somewhere in the middle
-        pages = [1, "..."];
-        const start = currentPage - Math.floor((maxPagesToShow - 4) / 2);
-        pages.push(...Array.from({ length: maxPagesToShow - 4 }, (_, i) => start + i));
-        pages.push("...");
-        pages.push(totalPages);
-      }
-    }
-    
-    return pages.map((page, index) => {
-      if (page === "...") {
-        return (
-          <span key={`ellipsis-${index}`} className="px-4 py-2 border text-sm font-medium bg-white text-gray-500">
-            ...
-          </span>
-        );
-      }
-      return (
-        <button
-          key={`page-${page}`}
-          onClick={() => paginate(page)}
-          className={`px-4 py-2 border text-sm font-medium ${
-            currentPage === page
-              ? "bg-indigo-600 text-white"
-              : "bg-white text-gray-500 hover:bg-gray-100"
-          }`}
-        >
-          {page}
-        </button>
-      );
-    });
-  };
+  const currentTrainings = filteredSortedData.slice(
+    (currentPage - 1) * trainingsPerPage,
+    currentPage * trainingsPerPage
+  );
 
   return (
-    <div className="p-4">
-      <h1 className="text-center text-black font-bold text-2xl capitalize mb-6">
-        Manage Trainings
-      </h1>
-
-      {/* Dashboard Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-blue-500">
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-sm text-gray-500">Total Trainings</p>
-              <p className="text-2xl text-blue-700 font-bold">{stats.totalTrainings}</p>
+    <ErrorBoundary>
+      <div className="min-h-screen bg-gradient-to-b from-blue-900 to-blue-950">
+        {/* Header Section */}
+        <div className="bg-blue-900 py-4 px-6 shadow-md">
+          <div className="max-w-7xl mx-auto flex justify-between items-center">
+            <div className="flex items-center">
+              <img 
+                src={logo} 
+                alt="NCSA Logo" 
+                className="h-12 mr-4"
+              />
+              <h1 className="text-white text-2xl font-bold">National Cyber Security Authority</h1>
             </div>
-            <FontAwesomeIcon icon={faChartBar} className="text-3xl text-blue-500" />
-          </div>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-green-500">
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-sm text-gray-500">Recent Trainings (30 days)</p>
-              <p className="text-2xl text-blue-700 font-bold">{stats.recentTrainings}</p>
-            </div>
-            <FontAwesomeIcon icon={faCalendarAlt} className="text-3xl text-green-500" />
-          </div>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow-md border-l-4 border-purple-500">
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-sm text-gray-500">Unique Creators</p>
-              <p className="text-2xl text-blue-700 font-bold">{stats.uniqueCreators}</p>
-            </div>
-            <FontAwesomeIcon icon={faUserFriends} className="text-3xl text-purple-500" />
-          </div>
-        </div>
-      </div>
-
-      {/* Action Buttons and Search */}
-      <div className="bg-white p-4 rounded-lg shadow-md mb-6">
-        <div className="flex flex-col md:flex-row justify-between mb-4 gap-4">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Link
-              to="/admin/createtraining"
-              className="px-4 py-2 bg-blue-500 text-white rounded flex items-center justify-center gap-2 hover:bg-blue-600 transition"
-            >
-              <FontAwesomeIcon icon={faPlus} />
-              <span>Create New Training</span>
-            </Link>
-            
-            <div className="flex gap-2">
-              <button
-                onClick={handleDownloadPDF}
-                className="px-4 py-2 bg-green-500 text-white rounded flex items-center justify-center gap-2 hover:bg-green-600 transition"
-              >
-                <FontAwesomeIcon icon={faDownload} />
-                <span>PDF</span>
+            <div className="flex space-x-4">
+              <button className="text-white hover:text-blue-200 transition">
+                <FontAwesomeIcon icon={faSearch} size="lg" />
               </button>
-              <button
-                onClick={handleDownloadExcel}
-                className="px-4 py-2 bg-yellow-500 text-white rounded flex items-center justify-center gap-2 hover:bg-yellow-600 transition"
-              >
-                <FontAwesomeIcon icon={faDownload} />
-                <span>Excel</span>
+              <button className="text-white hover:text-blue-200 transition">
+                <FontAwesomeIcon icon={faEnvelope} size="lg" />
               </button>
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              // onClick={toggleFilterPanel}
-              className="px-4 py-2 bg-gray-200 text-gray-700 rounded flex items-center justify-center gap-2 hover:bg-gray-300 transition"
-            >
-              <FontAwesomeIcon icon={faFilter} />
-              <span>Filters</span>
-            </button>
-            
-            <button
-              onClick={toggleViewMode}
-              className="px-4 py-2 bg-gray-200 text-gray-700 rounded flex items-center justify-center gap-2 hover:bg-gray-300 transition"
-            >
-              <FontAwesomeIcon icon={viewMode === "table" ? faThLarge : faTable} />
-              <span>{viewMode === "table" ? "Card View" : "Table View"}</span>
-            </button>
-            
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                <FontAwesomeIcon icon={faSearch} className="text-gray-400" />
+        {/* Main Content */}
+        <div className="p-6">
+          <div className="max-w-7xl mx-auto">
+            {/* Dashboard Header */}
+            <div className="mb-8 p-8 bg-white bg-opacity-5 rounded-2xl shadow-lg border border-white border-opacity-20 text-center">
+              <h1 className="text-white font-bold text-4xl mb-4">
+                Training Management Dashboard
+              </h1>
+              <p className="text-gray-200 text-lg max-w-3xl mx-auto">
+                Manage and monitor cybersecurity training programs with advanced analytics
+              </p>
+            </div>
+
+            {/* Message Alert */}
+            {message && (
+              <div className={`text-center py-4 px-6 mb-8 rounded-2xl shadow-lg border border-white border-opacity-20 ${
+                messageType === "success" 
+                  ? "bg-green-600 text-white" 
+                  : "bg-red-600 text-white"
+              }`}>
+                {message}
               </div>
-              <input
-                type="text"
-                placeholder="Search in any field..."
-                value={searchQuery}
-                onChange={handleSearchChange}
-                className="pl-10 px-4 py-2 bg-white text-black border rounded-full w-full"
+            )}
+
+            {/* Summary Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <SummaryCard 
+                icon={faBook} 
+                title="Total Trainings" 
+                value={summaryMetrics.total} 
+                bgColor="bg-blue-800" 
+                iconColor="text-blue-300"
+              />
+              <SummaryCard 
+                icon={faFileAlt} 
+                title="Total Modules" 
+                value={summaryMetrics.totalModules} 
+                bgColor="bg-blue-700" 
+                iconColor="text-blue-200"
+              />
+              <SummaryCard 
+                icon={faUsers} 
+                title="Avg Modules/Training" 
+                value={summaryMetrics.avgModules} 
+                bgColor="bg-blue-800" 
+                iconColor="text-blue-300"
+              />
+              <SummaryCard 
+                icon={faBook} 
+                title="New Trainings (30d)" 
+                value={summaryMetrics.newTrainingsLast30Days} 
+                bgColor="bg-blue-700" 
+                iconColor="text-blue-200"
               />
             </div>
+
+            {/* Training Management Section */}
+            <div className="bg-white bg-opacity-5 rounded-2xl shadow-lg p-8 border border-white border-opacity-20 mb-8">
+              {/* Search and Filter Controls */}
+              <div className="flex flex-col items-center gap-6 mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 w-full max-w-4xl">
+                  <div className="relative col-span-1 sm:col-span-2">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                      <FontAwesomeIcon icon={faSearch} className="text-gray-300" />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Search trainings..."
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      className="pl-12 pr-4 py-3 w-full text-white bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-300 backdrop-blur-sm"
+                    />
+                  </div>
+                  
+                  <div className="relative">
+                    <button
+                      onClick={() => setFilterMenuVisible(!filterMenuVisible)}
+                      className="py-3 bg-blue-600 px-6 rounded-xl text-white flex items-center justify-center hover:bg-blue-700 transition duration-300 w-full shadow"
+                    >
+                      <FontAwesomeIcon icon={faFilter} className="mr-2" />
+                      Filters
+                    </button>
+                    {filterMenuVisible && (
+                      <div className="absolute right-0 mt-2 bg-blue-800 text-white shadow-2xl rounded-2xl p-6 z-20 border border-blue-600 w-72">
+                        <h4 className="font-bold mb-4 pb-3 border-b border-blue-600 text-lg">Advanced Filters</h4>
+                        
+                        <div className="mb-4">
+                          <label className="block text-sm font-medium mb-2">Date From</label>
+                          <input
+                            type="date"
+                            value={filters.dateFrom}
+                            onChange={e => setFilters({...filters, dateFrom: e.target.value})}
+                            className="w-full px-4 py-3 bg-blue-900 border border-blue-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-300 text-white"
+                          />
+                        </div>
+                        
+                        <div className="mb-4">
+                          <label className="block text-sm font-medium mb-2">Date To</label>
+                          <input
+                            type="date"
+                            value={filters.dateTo}
+                            onChange={e => setFilters({...filters, dateTo: e.target.value})}
+                            className="w-full px-4 py-3 bg-blue-900 border border-blue-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-300 text-white"
+                          />
+                        </div>
+                        
+                        <div className="flex justify-between mt-6">
+                          <button
+                            onClick={() => {
+                              setFilters({
+                                dateFrom: '',
+                                dateTo: '',
+                                sortField: 'created_at',
+                                sortDirection: 'desc'
+                              });
+                              setFilterMenuVisible(false);
+                            }}
+                            className="px-4 py-2 bg-blue-900 text-white rounded-xl hover:bg-blue-800 transition"
+                          >
+                            Reset
+                          </button>
+                          <button
+                            onClick={() => setFilterMenuVisible(false)}
+                            className="px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition shadow"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="relative">
+                    <button
+                      onClick={() => setDownloadMenuVisible(!downloadMenuVisible)}
+                      className="py-3 bg-blue-600 px-6 rounded-xl text-white flex items-center justify-center hover:bg-blue-700 transition duration-300 w-full shadow"
+                    >
+                      <FontAwesomeIcon icon={faDownload} className="mr-2" />
+                      Export
+                    </button>
+                    {downloadMenuVisible && (
+                      <div className="absolute right-0 mt-2 bg-blue-800 text-white shadow-2xl rounded-2xl p-3 z-20 border border-blue-600 w-36">
+                        {Object.keys(handleDownload).map(format => (
+                          <button
+                            key={format}
+                            onClick={() => {
+                              handleDownload[format]();
+                              setDownloadMenuVisible(false);
+                            }}
+                            className="block w-full px-4 py-3 text-left hover:bg-blue-700 rounded-xl transition"
+                          >
+                            {format}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  
+                  <Link 
+                    to="/admin/createTraining" 
+                    className="py-3 bg-green-600 px-6 rounded-xl text-white flex items-center justify-center hover:bg-green-700 transition duration-300 shadow"
+                  >
+                    <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                    Add Training
+                  </Link>
+                </div>
+              </div>
+
+              {/* View Mode Toggle */}
+              <div className="flex justify-center mb-6">
+                <div className="bg-blue-800 rounded-xl p-1 border border-blue-600">
+                  <button
+                    onClick={() => setViewMode("grid")}
+                    className={`px-6 py-2 rounded-lg transition duration-200 ${
+                      viewMode === "grid" 
+                        ? "bg-blue-500 text-white font-semibold" 
+                        : "text-white hover:bg-blue-700"
+                    }`}
+                  >
+                    Grid View
+                  </button>
+                  <button
+                    onClick={() => setViewMode("table")}
+                    className={`px-6 py-2 rounded-lg transition duration-200 ${
+                      viewMode === "table" 
+                        ? "bg-blue-500 text-white font-semibold" 
+                        : "text-white hover:bg-blue-700"
+                    }`}
+                  >
+                    Table View
+                  </button>
+                </div>
+              </div>
+
+              {/* Training Display */}
+              {viewMode === "grid" ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {currentTrainings.map((training, index) => (
+                    <TrainingCard
+                      key={training.id}
+                      training={training}
+                      index={index}
+                      currentPage={currentPage}
+                      trainingsPerPage={trainingsPerPage}
+                      onEdit={(id) => navigate(`/admin/editTraining/${id}`)}
+                      onDelete={handleDelete}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table id="training-table" className="w-full text-white">
+                    <thead>
+                      <tr className="border-b border-blue-600">
+                        <th className="text-left py-4 px-6 font-semibold">#</th>
+                        <th className="text-left py-4 px-6 font-semibold">
+                          <button
+                            onClick={() => setFilters({
+                              ...filters,
+                              sortField: 'name',
+                              sortDirection: filters.sortField === 'name' && filters.sortDirection === 'asc' ? 'desc' : 'asc'
+                            })}
+                            className="flex items-center hover:text-blue-300 transition"
+                          >
+                            Training Name
+                            <FontAwesomeIcon 
+                              icon={filters.sortField === 'name' ? 
+                                (filters.sortDirection === 'asc' ? faSortAmountUp : faSortAmountDown) : 
+                                faSortAmountDown
+                              } 
+                              className="ml-2 text-xs" 
+                            />
+                          </button>
+                        </th>
+                        <th className="text-left py-4 px-6 font-semibold">Modules</th>
+                        <th className="text-left py-4 px-6 font-semibold">Created By</th>
+                        <th className="text-left py-4 px-6 font-semibold">Created At</th>
+                        <th className="text-center py-4 px-6 font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {currentTrainings.map((training, index) => (
+                        <tr 
+                          key={training.id} 
+                          className="border-b border-blue-600 border-opacity-20 hover:bg-blue-900 hover:bg-opacity-20 transition duration-200"
+                        >
+                          <td className="py-4 px-6 font-medium">
+                            #{(currentPage - 1) * trainingsPerPage + index + 1}
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex items-center">
+                              <FontAwesomeIcon icon={faBook} className="mr-3 text-blue-300" />
+                              {training.name}
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex items-center">
+                              <FontAwesomeIcon icon={faFileAlt} className="mr-3 text-green-300" />
+                              {training.modules?.length || 0}
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className="px-3 py-2 rounded-full text-xs font-medium bg-blue-600 text-white">
+                              {training.created_by?.phone_number || 'System'}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6 text-gray-300">
+                            <div className="flex items-center">
+                              <FontAwesomeIcon icon={faCalendarAlt} className="mr-2" />
+                              {new Date(training.created_at).toLocaleDateString()}
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="flex justify-center space-x-3">
+                              <button
+                                onClick={() => navigate(`/admin/editTraining/${training.id}`)}
+                                className="text-blue-300 hover:text-blue-100 transition duration-200 p-2 rounded-full hover:bg-blue-700 hover:bg-opacity-30"
+                                title="Edit"
+                              >
+                                <FontAwesomeIcon icon={faEdit} />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(training.id)}
+                                className="text-red-300 hover:text-red-100 transition duration-200 p-2 rounded-full hover:bg-red-700 hover:bg-opacity-30"
+                                title="Delete"
+                              >
+                                <FontAwesomeIcon icon={faTrash} />
+                              </button>
+                              <button
+                                onClick={() => navigate(`/admin/training/${training.id}`)}
+                                className="text-green-300 hover:text-green-100 transition duration-200 p-2 rounded-full hover:bg-green-700 hover:bg-opacity-30"
+                                title="View Modules"
+                              >
+                                <FontAwesomeIcon icon={faFileAlt} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Pagination */}
+              {filteredSortedData.length > trainingsPerPage && (
+                <div className="flex flex-col sm:flex-row justify-between items-center mt-8 pt-6 border-t border-blue-600 border-opacity-20">
+                  <div className="flex items-center space-x-4 mb-4 sm:mb-0">
+                    <label className="text-white text-sm font-medium">
+                      Trainings per page:
+                    </label>
+                    <select
+                      value={trainingsPerPage}
+                      onChange={e => {
+                        setTrainingsPerPage(Number(e.target.value));
+                        setCurrentPage(1);
+                      }}
+                      className="px-3 py-2 bg-blue-800 border border-blue-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    >
+                      <option value={6}>6</option>
+                      <option value={12}>12</option>
+                      <option value={24}>24</option>
+                      <option value={48}>48</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage(currentPage - 1)}
+                      className="px-4 py-2 bg-blue-800 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                    >
+                      Previous
+                    </button>
+                    
+                    <div className="flex space-x-1">
+                      {Array.from({ length: Math.ceil(filteredSortedData.length / trainingsPerPage) }, (_, i) => i + 1)
+                        .filter(page => {
+                          const totalPages = Math.ceil(filteredSortedData.length / trainingsPerPage);
+                          return page === 1 || page === totalPages || (page >= currentPage - 2 && page <= currentPage + 2);
+                        })
+                        .map((page, index, array) => (
+                          <React.Fragment key={page}>
+                            {index > 0 && array[index - 1] !== page - 1 && (
+                              <span className="px-3 py-2 text-white">...</span>
+                            )}
+                            <button
+                              onClick={() => setCurrentPage(page)}
+                              className={`px-3 py-2 rounded-lg transition ${
+                                currentPage === page
+                                  ? "bg-blue-500 text-white font-semibold"
+                                  : "bg-blue-800 text-white hover:bg-blue-700"
+                              }`}
+                            >
+                              {page}
+                            </button>
+                          </React.Fragment>
+                        ))}
+                    </div>
+                    
+                    <button
+                      disabled={currentPage === Math.ceil(filteredSortedData.length / trainingsPerPage)}
+                      onClick={() => setCurrentPage(currentPage + 1)}
+                      className="px-4 py-2 bg-blue-800 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                    >
+                      Next
+                    </button>
+                  </div>
+
+                  <div className="text-white text-sm mt-4 sm:mt-0">
+                    Showing {(currentPage - 1) * trainingsPerPage + 1} to {Math.min(currentPage * trainingsPerPage, filteredSortedData.length)} of {filteredSortedData.length} trainings
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Analytics Section */}
+            <div className="bg-white bg-opacity-5 rounded-2xl shadow-lg p-8 border border-white border-opacity-20 mb-8">
+              <div className="text-center mb-8">
+                <h2 className="text-3xl font-bold text-white mb-4">
+                  <FontAwesomeIcon icon={faChartPie} className="mr-3 text-blue-300" />
+                  Training Analytics
+                </h2>
+                <p className="text-gray-200 text-lg">
+                  Comprehensive insights into your training programs and engagement
+                </p>
+              </div>
+              {renderCharts()}
+            </div>
+
+            {/* Empty State */}
+            {filteredSortedData.length === 0 && (
+              <div className="bg-white bg-opacity-5 p-12 rounded-2xl shadow-lg border border-white border-opacity-20 text-center">
+                <FontAwesomeIcon icon={faBook} className="text-6xl text-gray-400 mb-6" />
+                <h3 className="text-2xl font-bold text-white mb-4">
+                  {trainingData.length === 0 ? "No Trainings Found" : "No Matching Results"}
+                </h3>
+                <p className="text-gray-300 text-lg mb-6">
+                  {trainingData.length === 0 
+                    ? "Start building your training catalog by adding the first training program."
+                    : "Try adjusting your search criteria or filters to find what you're looking for."
+                  }
+                </p>
+                {trainingData.length === 0 ? (
+                  <Link 
+                    to="/admin/createTraining" 
+                    className="inline-flex items-center px-6 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 transition duration-300 shadow"
+                  >
+                    <FontAwesomeIcon icon={faPlus} className="mr-2" />
+                    Add First Training
+                  </Link>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setSearchQuery("");
+                      setFilters({
+                        dateFrom: '',
+                        dateTo: '',
+                        sortField: 'created_at',
+                        sortDirection: 'desc'
+                      });
+                    }}
+                    className="inline-flex items-center px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition duration-300 shadow"
+                  >
+                    <FontAwesomeIcon icon={faSearch} className="mr-2" />
+                    Clear Filters
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
-        
-        {/* Filter Panel */}
-        {isFilterOpen && (
-          <div className="bg-gray-100 p-4 rounded-lg mt-2 mb-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+        {/* Footer */}
+        <div className="bg-blue-900 py-8 px-6 text-white">
+          <div className="max-w-7xl mx-auto">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-                <input
-                  type="date"
-                  name="dateRange.start"
-                  value={filters.dateRange.start}
-                  onChange={handleFilterChange}
-                  className="w-full px-3 py-2 border rounded-md"
-                />
+                <h3 className="text-xl font-bold mb-4">National Cyber Security Authority</h3>
+                <p className="text-blue-200">
+                  Securing Rwanda's digital landscape through comprehensive cybersecurity measures.
+                </p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-                <input
-                  type="date"
-                  name="dateRange.end"
-                  value={filters.dateRange.end}
-                  onChange={handleFilterChange}
-                  className="w-full px-3 py-2 border rounded-md"
-                />
+                <h3 className="text-xl font-bold mb-4">Contact Us</h3>
+                <p className="text-blue-200">8 KG 7 St, Kacyiru, Kigali-Rwanda</p>
+                <p className="text-blue-200">info@ncsa.gov.rw</p>
+                <p className="text-blue-200">Telecom House, 5th Floor</p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                <select
-                  name="status"
-                  value={filters.status}
-                  onChange={handleFilterChange}
-                  className="w-full px-3 py-2 border rounded-md"
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
-                  <option value="scheduled">Scheduled</option>
-                </select>
+                <h3 className="text-xl font-bold mb-4">Quick Links</h3>
+                <ul className="space-y-2">
+                  <li><a href="#" className="text-blue-200 hover:text-white transition">Home</a></li>
+                  <li><a href="#" className="text-blue-200 hover:text-white transition">About NCSA</a></li>
+                  <li><a href="#" className="text-blue-200 hover:text-white transition">Documentation</a></li>
+                  <li><a href="#" className="text-blue-200 hover:text-white transition">Report Incident</a></li>
+                </ul>
               </div>
             </div>
-          </div>
-        )}
-        
-        {/* Results count and items per page */}
-        <div className="flex flex-col sm:flex-row justify-between items-center mb-2">
-          <div className="text-sm text-gray-500 mb-2 sm:mb-0">
-            Showing {indexOfFirstTraining + 1}-{Math.min(indexOfLastTraining, filteredData.length)} of {filteredData.length} results
-          </div>
-          <div className="flex items-center">
-            <label className="text-sm text-gray-500 mr-2">Items per page:</label>
-            <select
-              value={trainingsPerPage}
-              onChange={handleTrainingsPerPageChange}
-              className="px-2 text-gray-500 py-1 border rounded text-sm"
-            >
-              <option value={5}>5</option>
-              <option value={10}>10</option>
-              <option value={30}>30</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
+            <div className="border-t border-blue-700 mt-8 pt-6 text-center text-blue-200">
+              <p>© {new Date().getFullYear()} National Cyber Security Authority. All rights reserved.</p>
+            </div>
           </div>
         </div>
       </div>
-
-      {/* Table View */}
-      {viewMode === "table" && (
-        <div className="relative overflow-x-auto shadow-md sm:rounded-lg bg-white">
-          <table
-            id="training-table"
-            className="min-w-full text-sm text-left text-gray-500"
-          >
-            <thead className="text-xs text-gray-700 uppercase bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3">Created by</th>
-                <th scope="col" className="px-6 py-3">Name of Training</th>
-                <th scope="col" className="px-6 py-3">Created Date</th>
-                <th scope="col" className="px-6 py-3">Action</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {currentTrainings.length > 0 ? (
-                currentTrainings.map((training) => (
-                  <tr key={training.id} className="bg-white border-b hover:bg-gray-50">
-                    <td className="px-6 py-4 font-medium">{training.created_by.phone}</td>
-                    <td className="px-6 py-4">{training.name}</td>
-                    <td className="px-6 py-4">
-                      {training.created_at
-                        ? new Date(training.created_at).toLocaleDateString()
-                        : "N/A"}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center space-x-4">
-                        <Link to={`/admin/viewtraining/${training.id}`} className="text-blue-500 hover:text-blue-700 transition">
-                          <FontAwesomeIcon icon={faEye} className="mr-1" />
-                          <span className="hidden sm:inline">View</span>
-                        </Link>
-                        <Link to={`/admin/edittraining/${training.id}`} className="text-green-500 hover:text-green-700 transition">
-                          <FontAwesomeIcon icon={faEdit} className="mr-1" />
-                          <span className="hidden sm:inline">Edit</span>
-                        </Link>
-                        <button 
-                          onClick={() => handleDelete(training.id)} 
-                          className="text-red-500 hover:text-red-700 transition cursor-pointer"
-                        >
-                          <FontAwesomeIcon icon={faTrash} className="mr-1" />
-                          <span className="hidden sm:inline">Delete</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="4" className="px-6 py-4 text-center">
-                    No trainings found
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Card View */}
-      {viewMode === "cards" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {currentTrainings.length > 0 ? (
-            currentTrainings.map((training) => (
-              <div key={training.id} className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition duration-300">
-                <div className="p-4 border-b">
-                  <h3 className="text-lg font-semibold text-gray-800 truncate">{training.name}</h3>
-                  <p className="text-sm text-gray-500">Created by: {training.created_by.phone}</p>
-                </div>
-                <div className="p-4">
-                  <div className="mb-4">
-                    <p className="text-sm text-gray-700">
-                      <FontAwesomeIcon icon={faCalendarAlt} className="mr-2 text-indigo-500" />
-                      {training.created_at
-                        ? new Date(training.created_at).toLocaleDateString()
-                        : "N/A"}
-                    </p>
-                  </div>
-                  <div className="flex justify-between">
-                    <Link to={`/admin/viewtraining/${training.id}`} className="px-3 py-1 bg-blue-500 text-white rounded-full text-sm hover:bg-blue-600 transition">
-                      <FontAwesomeIcon icon={faEye} className="mr-1" />
-                      View
-                    </Link>
-                    <Link to={`/admin/edittraining/${training.id}`} className="px-3 py-1 bg-green-500 text-white rounded-full text-sm hover:bg-green-600 transition">
-                      <FontAwesomeIcon icon={faEdit} className="mr-1" />
-                      Edit
-                    </Link>
-                    <button 
-                      onClick={() => handleDelete(training.id)} 
-                      className="px-3 py-1 bg-red-500 text-white rounded-full text-sm hover:bg-red-600 transition"
-                    >
-                      <FontAwesomeIcon icon={faTrash} className="mr-1" />
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="col-span-full text-center p-8 bg-white rounded-lg shadow">
-              <p className="text-gray-500">No trainings found</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Pagination Controls */}
-      {totalPages > 0 && (
-        <div className="flex justify-center mt-6">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => paginate(1)}
-              disabled={currentPage === 1}
-              className={`px-3 py-1 border rounded ${
-                currentPage === 1 
-                  ? "bg-gray-100 text-gray-400 cursor-not-allowed" 
-                  : "bg-white text-indigo-600 hover:bg-indigo-50"
-              }`}
-            >
-              First
-            </button>
-            
-            <button
-              onClick={() => paginate(currentPage - 1)}
-              disabled={currentPage === 1}
-              className={`px-3 py-1 border rounded ${
-                currentPage === 1 
-                  ? "bg-gray-100 text-gray-400 cursor-not-allowed" 
-                  : "bg-white text-indigo-600 hover:bg-indigo-50"
-              }`}
-            >
-              Prev
-            </button>
-            
-            <div className="flex">{renderPaginationButtons()}</div>
-            
-            <button
-              onClick={() => paginate(currentPage + 1)}
-              disabled={currentPage === totalPages}
-              className={`px-3 py-1 border rounded ${
-                currentPage === totalPages 
-                  ? "bg-gray-100 text-gray-400 cursor-not-allowed" 
-                  : "bg-white text-indigo-600 hover:bg-indigo-50"
-              }`}
-            >
-              Next
-            </button>
-            
-            <button
-              onClick={() => paginate(totalPages)}
-              disabled={currentPage === totalPages}
-              className={`px-3 py-1 border rounded ${
-                currentPage === totalPages 
-                  ? "bg-gray-100 text-gray-400 cursor-not-allowed" 
-                  : "bg-white text-indigo-600 hover:bg-indigo-50"
-              }`}
-            >
-              Last
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+    </ErrorBoundary>
   );
 }
+
+
 
 export default ManageTrainings;

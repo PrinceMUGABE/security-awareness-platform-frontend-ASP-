@@ -5,23 +5,31 @@ import { Link, useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 import * as XLSX from "xlsx";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { 
-  faEye, 
-  faEdit, 
-  faTrash, 
-  faChartBar, 
-  faDownload, 
-  faFilter, 
-  faSearch, 
-  faChevronLeft, 
-  faChevronRight,
-  faTable,
-  faThLarge,
-  faCalendarAlt,
-  faUser,
-  faBookOpen
-} from "@fortawesome/free-solid-svg-icons";
+  Phone, 
+  Mail, 
+  Shield, 
+  User, 
+  ArrowLeft, 
+  Eye, 
+  EyeOff, 
+  Check,
+  Trash2,
+  Download,
+  FileText,
+  FileSpreadsheet,
+  Filter,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  Table2,
+  Calendar,
+  BookOpen,
+  BarChart2,
+  Plus
+} from "lucide-react";
+import NCSALogo from "../../../assets/pictures/Logo.png";
 
 function AdminManageExams() {
   const [examData, setExamData] = useState([]);
@@ -33,7 +41,7 @@ function AdminManageExams() {
   const [isLoading, setIsLoading] = useState(true);
   const [filterOption, setFilterOption] = useState("all");
   const [sortConfig, setSortConfig] = useState({ key: 'created_at', direction: 'descending' });
-  const [viewMode, setViewMode] = useState('table'); // 'table' or 'card'
+  const [viewMode, setViewMode] = useState('table');
   const navigate = useNavigate();
 
   const storedUserData = localStorage.getItem("userData");
@@ -92,7 +100,7 @@ function AdminManageExams() {
 
   const handleSearchChange = (e) => {
     setSearchQuery(e.target.value);
-    setCurrentPage(1); // Reset to first page when searching
+    setCurrentPage(1);
   };
 
   const handleDownloadPDF = () => {
@@ -110,12 +118,12 @@ function AdminManageExams() {
 
   const handleExamsPerPageChange = (e) => {
     setExamsPerPage(Number(e.target.value));
-    setCurrentPage(1); // Reset to first page when changing items per page
+    setCurrentPage(1);
   };
 
   const handleFilterChange = (e) => {
     setFilterOption(e.target.value);
-    setCurrentPage(1); // Reset to first page when filtering
+    setCurrentPage(1);
   };
 
   const handleSort = (key) => {
@@ -130,9 +138,8 @@ function AdminManageExams() {
     setViewMode(viewMode === 'table' ? 'card' : 'table');
   };
 
-  // Advanced filtering
+  // Filtering and sorting logic remains the same as your original code
   const filteredData = examData.filter((exam) => {
-    // Global search across all fields
     const searchableFields = [
       exam.training?.name || "",
       exam.created_by?.phone || "",
@@ -145,7 +152,6 @@ function AdminManageExams() {
       field.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    // Apply additional filter
     if (filterOption === "all") return matchesSearch;
     if (filterOption === "recent") {
       const oneWeekAgo = new Date();
@@ -161,7 +167,6 @@ function AdminManageExams() {
     return matchesSearch;
   });
 
-  // Sorting
   const sortedData = [...filteredData].sort((a, b) => {
     if (sortConfig.key === 'created_at') {
       const dateA = new Date(a[sortConfig.key]);
@@ -177,7 +182,6 @@ function AdminManageExams() {
         ? a[sortConfig.key] - b[sortConfig.key]
         : b[sortConfig.key] - a[sortConfig.key];
     } else {
-      // For text fields
       const valueA = a[sortConfig.key] || '';
       const valueB = b[sortConfig.key] || '';
       
@@ -197,29 +201,7 @@ function AdminManageExams() {
 
   const paginate = (pageNumber) => setCurrentPage(pageNumber);
 
-  const openEditModal = (exam) => {
-    setSelectedExam(exam);
-    setIsModalOpen(true);
-  };
-
-  const closeEditModal = () => {
-    setIsModalOpen(false);
-    setSelectedExam(null);
-  };
-
-  const handleUpdateExam = async (updatedExam) => {
-    try {
-      const res = await axios.put(`http://127.0.0.1:8000/exam/update/${updatedExam.id}/`, updatedExam, axiosConfig);
-      if (res.status === 200) {
-        setExamData((prevData) => prevData.map((exam) => (exam.id === updatedExam.id ? updatedExam : exam)));
-        closeEditModal();
-      }
-    } catch (err) {
-      alert("An error occurred while updating the exam");
-    }
-  };
-
-  // Calculate stats for dashboard cards
+  // Stats calculations
   const totalExams = examData.length;
   const recentExams = examData.filter(exam => {
     const oneWeekAgo = new Date();
@@ -227,14 +209,12 @@ function AdminManageExams() {
     return new Date(exam.created_at) >= oneWeekAgo;
   }).length;
   
-  // Group exams by training
   const trainingGroups = examData.reduce((acc, exam) => {
     const trainingName = exam.training?.name || "Unknown";
     acc[trainingName] = (acc[trainingName] || 0) + 1;
     return acc;
   }, {});
   
-  // Find training with most exams
   let popularTraining = { name: "None", count: 0 };
   Object.entries(trainingGroups).forEach(([name, count]) => {
     if (count > popularTraining.count) {
@@ -242,10 +222,8 @@ function AdminManageExams() {
     }
   });
 
-  // Calculate completion percentage (for demonstration: each exam is 5% towards a goal)
   const completionPercentage = Math.min(totalExams * 5, 100);
 
-  // Format date for cards
   const formatDate = (dateString) => {
     if (!dateString) return "N/A";
     const date = new Date(dateString);
@@ -253,405 +231,439 @@ function AdminManageExams() {
   };
 
   return (
-    <div className="bg-gray-50 p-4 rounded-lg shadow">
-      <h1 className="text-center text-black font-bold text-2xl capitalize mb-6">Manage Exams</h1>
-
-      {/* Dashboard Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg shadow border-l-4 border-blue-500">
-          <h3 className="text-gray-500 text-sm uppercase">Total Exams</h3>
-          <p className="text-3xl font-bold text-blue-600">{totalExams}</p>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow border-l-4 border-green-500">
-          <h3 className="text-gray-500 text-sm uppercase">Recent Exams (7 days)</h3>
-          <p className="text-3xl font-bold text-green-600">{recentExams}</p>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow border-l-4 border-yellow-500">
-          <h3 className="text-gray-500 text-sm uppercase">Popular Training</h3>
-          <p className="text-lg font-semibold text-yellow-600 truncate">{popularTraining.name}</p>
-          <p className="text-sm text-gray-500">{popularTraining.count} exams</p>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow border-l-4 border-purple-500">
-          <h3 className="text-gray-500 text-sm uppercase">Completion Rate</h3>
+    <div className="min-h-screen bg-gradient-to-b from-blue-900 to-blue-950">
+      {/* Header */}
+      <header className="bg-blue-900 py-4 px-6 shadow-md">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center">
-            <div className="h-2 flex-grow bg-gray-200 rounded-full mt-2">
-              <div className="h-full bg-purple-500 rounded-full" style={{width: `${completionPercentage}%`}}></div>
-            </div>
-            <span className="ml-2 text-sm font-medium text-purple-600">{completionPercentage}%</span>
-          </div>
-          <p className="text-xs text-gray-500 mt-1">Based on target goal</p>
-        </div>
-      </div>
-
-      {/* Action Buttons and Search Controls */}
-      <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
-        <div className="flex items-center space-x-2">
-          <Link to="/admin/createExam" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md shadow transition-colors duration-300 flex items-center">
-            <span className="mr-2">+</span> Create New Exam
-          </Link>
-          
-          {/* View Toggle */}
-          <div className="bg-white border rounded-md shadow-sm overflow-hidden flex">
-            <button 
-              onClick={() => setViewMode('table')} 
-              className={`px-3 py-2 flex items-center ${viewMode === 'table' ? 'bg-blue-100 text-blue-600' : 'text-gray-700 hover:bg-gray-100'}`}
-              title="Table View"
-            >
-              <FontAwesomeIcon icon={faTable} className="mr-1" />
-              <span className="hidden sm:inline">Table</span>
-            </button>
-            <button 
-              onClick={() => setViewMode('card')} 
-              className={`px-3 py-2 flex items-center ${viewMode === 'card' ? 'bg-blue-100 text-blue-600' : 'text-gray-700 hover:bg-gray-100'}`}
-              title="Card View"
-            >
-              <FontAwesomeIcon icon={faThLarge} className="mr-1" />
-              <span className="hidden sm:inline">Cards</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <select 
-              value={filterOption} 
-              onChange={handleFilterChange}
-              className="appearance-none px-4 py-2 pr-8 bg-white border rounded-md shadow-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="all">All Exams</option>
-              <option value="recent">Recent (7 days)</option>
-              <option value="old">Older Exams</option>
-            </select>
-            <FontAwesomeIcon icon={faFilter} className="absolute right-3 top-3 text-gray-400" />
-          </div>
-
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Search in any field..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              className="pl-10 pr-4 py-2 bg-white text-black border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-full md:w-64"
+            <img 
+              src={NCSALogo} 
+              alt="NCSA Logo" 
+              className="h-12 mr-4"
             />
-            <FontAwesomeIcon icon={faSearch} className="absolute left-3 top-3 text-gray-400" />
-          </div>
-
-          <div className="flex space-x-2">
-            <button 
-              onClick={handleDownloadPDF} 
-              className="px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md shadow transition-colors duration-300 flex items-center"
-              title="Download as PDF"
-            >
-              <FontAwesomeIcon icon={faDownload} className="mr-2" /> PDF
-            </button>
-            <button 
-              onClick={handleDownloadExcel} 
-              className="px-3 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-md shadow transition-colors duration-300 flex items-center"
-              title="Download as Excel"
-            >
-              <FontAwesomeIcon icon={faDownload} className="mr-2" /> Excel
-            </button>
+            <h1 className="text-white text-2xl font-bold">National Cyber Security Authority</h1>
           </div>
         </div>
-      </div>
+      </header>
 
-      {isLoading ? (
-        <div className="flex justify-center items-center h-40">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
-        </div>
-      ) : (
-        <>
-          {/* Records count and items per page selector */}
-          <div className="flex justify-between items-center p-4 bg-white border rounded-t-lg shadow-sm">
-            <div className="text-sm text-gray-500">
-              Showing {indexOfFirstExam + 1} to {Math.min(indexOfLastExam, sortedData.length)} of {sortedData.length} entries
+      {/* Main Content */}
+      <div className="relative z-10 flex flex-col items-center justify-center px-8 py-12">
+        {/* Page Title */}
+        <h1 className="text-4xl md:text-5xl font-bold text-white mb-8 text-center">
+          Manage Exams
+        </h1>
+
+        {/* Dashboard Cards */}
+        <div className="w-full max-w-7xl grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div className="bg-white bg-opacity-10 rounded-xl p-6 shadow-lg border border-white border-opacity-20">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-blue-200 text-sm uppercase">Total Exams</p>
+                <h3 className="text-3xl font-bold text-white mt-2">{totalExams}</h3>
+              </div>
+              <div className="p-3 rounded-full bg-blue-600 bg-opacity-30">
+                <BookOpen className="h-6 w-6 text-blue-300" />
+              </div>
             </div>
-            <div className="flex items-center space-x-2">
-              <label className="text-sm text-gray-500">Show</label>
-              <select 
-                value={examsPerPage} 
-                onChange={handleExamsPerPageChange}
-                className="border text-gray-500 rounded p-1 text-sm"
+          </div>
+
+          <div className="bg-white bg-opacity-10 rounded-xl p-6 shadow-lg border border-white border-opacity-20">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-blue-200 text-sm uppercase">Recent Exams (7 days)</p>
+                <h3 className="text-3xl font-bold text-white mt-2">{recentExams}</h3>
+              </div>
+              <div className="p-3 rounded-full bg-green-600 bg-opacity-30">
+                <Calendar className="h-6 w-6 text-green-300" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white bg-opacity-10 rounded-xl p-6 shadow-lg border border-white border-opacity-20">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-blue-200 text-sm uppercase">Popular Training</p>
+                <h3 className="text-xl font-bold text-white mt-2 truncate">{popularTraining.name}</h3>
+                <p className="text-blue-200 text-sm">{popularTraining.count} exams</p>
+              </div>
+              <div className="p-3 rounded-full bg-yellow-600 bg-opacity-30">
+                <BarChart2 className="h-6 w-6 text-yellow-300" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white bg-opacity-10 rounded-xl p-6 shadow-lg border border-white border-opacity-20">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-blue-200 text-sm uppercase">Completion Rate</p>
+                <div className="flex items-center mt-2">
+                  <div className="h-2 flex-grow bg-blue-900 bg-opacity-50 rounded-full">
+                    <div 
+                      className="h-full bg-purple-500 rounded-full" 
+                      style={{width: `${completionPercentage}%`}}
+                    ></div>
+                  </div>
+                  <span className="ml-2 text-white font-medium">{completionPercentage}%</span>
+                </div>
+              </div>
+              <div className="p-3 rounded-full bg-purple-600 bg-opacity-30">
+                <Check className="h-6 w-6 text-purple-300" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Controls Section */}
+        <div className="w-full max-w-7xl bg-white bg-opacity-10 rounded-xl p-6 shadow-lg border border-white border-opacity-20 mb-6">
+          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+            {/* Left Controls */}
+            <div className="flex items-center space-x-3">
+              <Link 
+                to="/admin/createExam" 
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow flex items-center gap-2 transition-colors"
               >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={30}>30</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-              <span className="text-sm text-gray-500">entries</span>
+                <Plus className="h-5 w-5" />
+                Create New Exam
+              </Link>
+              
+              {/* View Toggle */}
+              <div className="flex bg-white bg-opacity-10 rounded-lg overflow-hidden">
+                <button 
+                  onClick={() => setViewMode('table')} 
+                  className={`px-3 py-2 flex items-center gap-2 ${viewMode === 'table' ? 'bg-blue-600 text-white' : 'text-blue-200 hover:bg-white hover:bg-opacity-10'}`}
+                >
+                  <Table2 className="h-4 w-4" />
+                  <span>Table</span>
+                </button>
+                <button 
+                  onClick={() => setViewMode('card')} 
+                  className={`px-3 py-2 flex items-center gap-2 ${viewMode === 'card' ? 'bg-blue-600 text-white' : 'text-blue-200 hover:bg-white hover:bg-opacity-10'}`}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                  <span>Cards</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right Controls */}
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Filter Dropdown */}
+              <div className="relative">
+                <select 
+                  value={filterOption} 
+                  onChange={handleFilterChange}
+                  className="appearance-none pl-10 pr-4 py-2 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-lg text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                >
+                  <option value="all" className="bg-blue-900">All Exams</option>
+                  <option value="recent" className="bg-blue-900">Recent (7 days)</option>
+                  <option value="old" className="bg-blue-900">Older Exams</option>
+                </select>
+                <Filter className="absolute left-3 top-2.5 h-4 w-4 text-blue-300" />
+              </div>
+
+              {/* Search Input */}
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search exams..."
+                  value={searchQuery}
+                  onChange={handleSearchChange}
+                  className="pl-10 pr-4 py-2 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-lg text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300 w-full md:w-64"
+                />
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-blue-300" />
+              </div>
+
+              {/* Export Buttons */}
+              <div className="flex space-x-2">
+                <button 
+                  onClick={handleDownloadPDF} 
+                  className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow flex items-center gap-2 transition-colors"
+                  title="Download as PDF"
+                >
+                  <FileText className="h-4 w-4" />
+                  <span className="hidden sm:inline">PDF</span>
+                </button>
+                <button 
+                  onClick={handleDownloadExcel} 
+                  className="px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg shadow flex items-center gap-2 transition-colors"
+                  title="Download as Excel"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span className="hidden sm:inline">Excel</span>
+                </button>
+              </div>
             </div>
           </div>
-          
-          {/* Table View */}
-          {viewMode === 'table' && (
-            <div className="relative overflow-x-auto shadow-md sm:rounded-b-lg bg-white border-t-0 border">
-              <table id="exam-table" className="min-w-full text-sm text-left text-gray-500 border-collapse">
-                <thead className="text-xs text-gray-700 uppercase bg-gray-100">
-                  <tr>
-                    <th 
-                      scope="col" 
-                      className="px-6 py-3 cursor-pointer hover:bg-gray-200"
-                      onClick={() => handleSort('training.name')}
-                    >
-                      <div className="flex items-center">
-                        Training
-                        {sortConfig.key === 'training.name' && (
-                          <span className="ml-2">
-                            {sortConfig.direction === 'ascending' ? '↑' : '↓'}
-                          </span>
-                        )}
-                      </div>
-                    </th>
-                    <th 
-                      scope="col" 
-                      className="px-6 py-3 cursor-pointer hover:bg-gray-200"
-                      onClick={() => handleSort('created_by.phone')}
-                    >
-                      <div className="flex items-center">
-                        Created by
-                        {sortConfig.key === 'created_by.phone' && (
-                          <span className="ml-2">
-                            {sortConfig.direction === 'ascending' ? '↑' : '↓'}
-                          </span>
-                        )}
-                      </div>
-                    </th>
-                    <th 
-                      scope="col" 
-                      className="px-6 py-3 cursor-pointer hover:bg-gray-200"
-                      onClick={() => handleSort('created_at')}
-                    >
-                      <div className="flex items-center">
-                        Created Date
-                        {sortConfig.key === 'created_at' && (
-                          <span className="ml-2">
-                            {sortConfig.direction === 'ascending' ? '↑' : '↓'}
-                          </span>
-                        )}
-                      </div>
-                    </th>
-                    <th scope="col" className="px-6 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
+        </div>
 
-                <tbody>
+        {/* Main Content Area */}
+        <div className="w-full max-w-7xl">
+          {/* Loading State */}
+          {isLoading ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+            </div>
+          ) : (
+            <>
+              {/* Records Info */}
+              <div className="flex justify-between items-center p-4 bg-white bg-opacity-10 rounded-t-xl border-b border-white border-opacity-20">
+                <div className="text-blue-200 text-sm">
+                  Showing {indexOfFirstExam + 1} to {Math.min(indexOfLastExam, sortedData.length)} of {sortedData.length} entries
+                </div>
+                <div className="flex items-center space-x-2">
+                  <label className="text-blue-200 text-sm">Show</label>
+                  <select 
+                    value={examsPerPage} 
+                    onChange={handleExamsPerPageChange}
+                    className="bg-white bg-opacity-10 border border-white border-opacity-30 rounded text-white text-sm p-1 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  >
+                    <option value={5} className="bg-blue-900">5</option>
+                    <option value={10} className="bg-blue-900">10</option>
+                    <option value={30} className="bg-blue-900">30</option>
+                    <option value={50} className="bg-blue-900">50</option>
+                    <option value={100} className="bg-blue-900">100</option>
+                  </select>
+                  <span className="text-blue-200 text-sm">entries</span>
+                </div>
+              </div>
+              
+              {/* Table View */}
+              {viewMode === 'table' && (
+                <div className="relative overflow-x-auto shadow-md rounded-b-xl">
+                  <table id="exam-table" className="w-full text-sm text-left text-white">
+                    <thead className="text-xs text-white uppercase bg-blue-600 bg-opacity-50">
+                      <tr>
+                        <th 
+                          scope="col" 
+                          className="px-6 py-3 cursor-pointer hover:bg-blue-700"
+                          onClick={() => handleSort('training.name')}
+                        >
+                          <div className="flex items-center">
+                            Training
+                            {sortConfig.key === 'training.name' && (
+                              <span className="ml-2">
+                                {sortConfig.direction === 'ascending' ? '↑' : '↓'}
+                              </span>
+                            )}
+                          </div>
+                        </th>
+                        <th 
+                          scope="col" 
+                          className="px-6 py-3 cursor-pointer hover:bg-blue-700"
+                          onClick={() => handleSort('created_by.phone')}
+                        >
+                          <div className="flex items-center">
+                            Created by
+                            {sortConfig.key === 'created_by.phone' && (
+                              <span className="ml-2">
+                                {sortConfig.direction === 'ascending' ? '↑' : '↓'}
+                              </span>
+                            )}
+                          </div>
+                        </th>
+                        <th 
+                          scope="col" 
+                          className="px-6 py-3 cursor-pointer hover:bg-blue-700"
+                          onClick={() => handleSort('created_at')}
+                        >
+                          <div className="flex items-center">
+                            Created Date
+                            {sortConfig.key === 'created_at' && (
+                              <span className="ml-2">
+                                {sortConfig.direction === 'ascending' ? '↑' : '↓'}
+                              </span>
+                            )}
+                          </div>
+                        </th>
+                        <th scope="col" className="px-6 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {currentExams.length > 0 ? (
+                        currentExams.map((exam) => (
+                          <tr 
+                            key={exam.id} 
+                            className="bg-white bg-opacity-5 border-b border-white border-opacity-10 hover:bg-white hover:bg-opacity-10 transition-colors"
+                          >
+                            <td className="px-6 py-4 font-medium text-white">{exam.training?.name || "N/A"}</td>
+                            <td className="px-6 py-4 text-blue-200">{exam.created_by?.phone || "N/A"}</td>
+                            <td className="px-6 py-4">
+                              {exam.created_at ? formatDate(exam.created_at) : "N/A"}
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              <div className="flex items-center justify-end space-x-4">
+                                <Link 
+                                  to={`/admin/viewExam/${exam.id}`}
+                                  className="text-blue-300 hover:text-blue-100 transition-colors"
+                                  title="View Exam"
+                                >
+                                  <Eye className="h-5 w-5" />
+                                </Link>
+                                <button
+                                  onClick={() => handleDelete(exam.id)}
+                                  className="text-red-300 hover:text-red-100 transition-colors"
+                                  title="Delete Exam"
+                                >
+                                  <Trash2 className="h-5 w-5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan="4" className="px-6 py-10 text-center text-blue-200">
+                            No exams found matching your criteria
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Card View */}
+              {viewMode === 'card' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
                   {currentExams.length > 0 ? (
                     currentExams.map((exam) => (
-                      <tr key={exam.id} className="bg-white border-b hover:bg-gray-50 transition-colors duration-150">
-                        <td className="px-6 py-4 font-medium text-gray-900">{exam.training.name}</td>
-                        <td className="px-6 py-4">{exam.created_by.phone}</td>
-                        <td className="px-6 py-4">
-                          {exam.created_at ? formatDate(exam.created_at) : "N/A"}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end space-x-4">
+                      <div 
+                        key={exam.id} 
+                        className="bg-white bg-opacity-10 rounded-xl shadow-lg overflow-hidden border border-white border-opacity-20 hover:shadow-xl transition-shadow hover:border-opacity-40"
+                      >
+                        <div className="bg-blue-600 bg-opacity-50 p-4">
+                          <h3 className="font-semibold text-lg text-white truncate">
+                            {exam.training?.name || "Untitled Exam"}
+                          </h3>
+                        </div>
+                        <div className="p-4">
+                          <div className="flex items-center mb-3">
+                            <User className="h-4 w-4 text-blue-300 mr-2" />
+                            <span className="text-blue-200">{exam.created_by?.phone || "Unknown"}</span>
+                          </div>
+                          <div className="flex items-center mb-4">
+                            <Calendar className="h-4 w-4 text-blue-300 mr-2" />
+                            <span className="text-blue-200">{formatDate(exam.created_at)}</span>
+                          </div>
+                          <hr className="border-white border-opacity-10 my-3" />
+                          <div className="flex justify-end mt-2 space-x-3">
                             <Link 
                               to={`/admin/viewExam/${exam.id}`}
-                              className="text-blue-600 hover:text-blue-900 transition-colors duration-200"
+                              className="p-2 bg-blue-600 bg-opacity-30 rounded-full text-blue-200 hover:text-white hover:bg-opacity-50 transition-colors"
                               title="View Exam"
                             >
-                              <FontAwesomeIcon icon={faEye} />
+                              <Eye className="h-5 w-5" />
                             </Link>
                             <button
                               onClick={() => handleDelete(exam.id)}
-                              className="text-red-600 hover:text-red-900 transition-colors duration-200"
+                              className="p-2 bg-red-600 bg-opacity-30 rounded-full text-red-200 hover:text-white hover:bg-opacity-50 transition-colors"
                               title="Delete Exam"
                             >
-                              <FontAwesomeIcon icon={faTrash} />
+                              <Trash2 className="h-5 w-5" />
                             </button>
                           </div>
-                        </td>
-                      </tr>
+                        </div>
+                      </div>
                     ))
                   ) : (
-                    <tr>
-                      <td colSpan="4" className="px-6 py-10 text-center text-gray-500">
-                        No exams found matching your criteria
-                      </td>
-                    </tr>
+                    <div className="col-span-full p-8 text-center text-blue-200 bg-white bg-opacity-10 rounded-xl shadow border border-white border-opacity-20">
+                      No exams found matching your criteria
+                    </div>
                   )}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Card View */}
-          {viewMode === 'card' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-              {currentExams.length > 0 ? (
-                currentExams.map((exam) => (
-                  <div key={exam.id} className="bg-white rounded-lg shadow-md overflow-hidden border hover:shadow-lg transition-shadow duration-300">
-                    <div className="bg-blue-500 text-white p-4">
-                      <h3 className="font-semibold text-lg truncate">{exam.training.name}</h3>
-                    </div>
-                    <div className="p-4">
-                      <div className="flex items-center mb-3">
-                        <FontAwesomeIcon icon={faUser} className="text-gray-500 mr-2" />
-                        <span className="text-gray-700">{exam.created_by.phone}</span>
-                      </div>
-                      <div className="flex items-center mb-4">
-                        <FontAwesomeIcon icon={faCalendarAlt} className="text-gray-500 mr-2" />
-                        <span className="text-gray-700">{formatDate(exam.created_at)}</span>
-                      </div>
-                      <hr className="my-3" />
-                      <div className="flex justify-end mt-2 space-x-3">
-                        <Link 
-                          to={`/admin/viewExam/${exam.id}`}
-                          className="text-blue-600 hover:text-blue-900 transition-colors duration-200 p-2 bg-blue-50 rounded-full"
-                          title="View Exam"
-                        >
-                          <FontAwesomeIcon icon={faEye} />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(exam.id)}
-                          className="text-red-600 hover:text-red-900 transition-colors duration-200 p-2 bg-red-50 rounded-full"
-                          title="Delete Exam"
-                        >
-                          <FontAwesomeIcon icon={faTrash} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="col-span-full p-8 text-center text-gray-500 bg-white rounded-lg shadow">
-                  No exams found matching your criteria
                 </div>
               )}
-            </div>
-          )}
 
-          {/* Pagination */}
-          <div className="flex flex-col md:flex-row justify-between items-center p-4 border-t bg-white rounded-b-lg shadow-sm mt-1">
-            <div className="text-sm text-gray-500 mb-4 md:mb-0">
-              Page {currentPage} of {totalPages}
-            </div>
-            
-            <div className="flex items-center space-x-1">
-              <button 
-                onClick={() => paginate(1)} 
-                disabled={currentPage === 1}
-                className={`px-3 py-1 rounded border ${currentPage === 1 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-blue-600 hover:bg-blue-50'}`}
-              >
-                First
-              </button>
-              
-              <button 
-                onClick={() => paginate(currentPage - 1)} 
-                disabled={currentPage === 1}
-                className={`px-3 py-1 rounded border ${currentPage === 1 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-blue-600 hover:bg-blue-50'}`}
-              >
-                <FontAwesomeIcon icon={faChevronLeft} />
-              </button>
-              
-              {/* Page numbers */}
-              <div className="flex">
-                {Array.from({ length: Math.min(5, totalPages) }).map((_, i) => {
-                  let pageNum;
+              {/* Pagination */}
+              <div className="flex flex-col md:flex-row justify-between items-center p-4 bg-white bg-opacity-10 rounded-b-xl shadow-sm">
+                <div className="text-blue-200 text-sm mb-4 md:mb-0">
+                  Page {currentPage} of {totalPages}
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  <button 
+                    onClick={() => paginate(1)} 
+                    disabled={currentPage === 1}
+                    className={`px-3 py-1 rounded-lg border border-white border-opacity-20 ${currentPage === 1 ? 'bg-white bg-opacity-5 text-blue-200 opacity-50 cursor-not-allowed' : 'bg-white bg-opacity-10 text-white hover:bg-opacity-20'}`}
+                  >
+                    First
+                  </button>
                   
-                  // Calculate which page numbers to show
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = currentPage - 2 + i;
-                  }
+                  <button 
+                    onClick={() => paginate(currentPage - 1)} 
+                    disabled={currentPage === 1}
+                    className={`px-3 py-1 rounded-lg border border-white border-opacity-20 ${currentPage === 1 ? 'bg-white bg-opacity-5 text-blue-200 opacity-50 cursor-not-allowed' : 'bg-white bg-opacity-10 text-white hover:bg-opacity-20'}`}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
                   
-                  // Only render if pageNum is valid
-                  if (pageNum > 0 && pageNum <= totalPages) {
-                    return (
-                      <button
-                        key={i}
-                        onClick={() => paginate(pageNum)}
-                        className={`px-3 py-1 rounded border ${
-                          currentPage === pageNum
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-white text-blue-600 hover:bg-blue-50'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  }
-                  return null;
-                })}
+                  {/* Page numbers */}
+                  <div className="flex space-x-1">
+                    {Array.from({ length: Math.min(5, totalPages) }).map((_, i) => {
+                      let pageNum;
+                      
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+                      
+                      if (pageNum > 0 && pageNum <= totalPages) {
+                        return (
+                          <button
+                            key={i}
+                            onClick={() => paginate(pageNum)}
+                            className={`px-3 py-1 rounded-lg border border-white border-opacity-20 ${
+                              currentPage === pageNum
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-white bg-opacity-10 text-white hover:bg-opacity-20'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      }
+                      return null;
+                    })}
+                  </div>
+                  
+                  <button 
+                    onClick={() => paginate(currentPage + 1)} 
+                    disabled={currentPage === totalPages}
+                    className={`px-3 py-1 rounded-lg border border-white border-opacity-20 ${currentPage === totalPages ? 'bg-white bg-opacity-5 text-blue-200 opacity-50 cursor-not-allowed' : 'bg-white bg-opacity-10 text-white hover:bg-opacity-20'}`}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  
+                  <button 
+                    onClick={() => paginate(totalPages)} 
+                    disabled={currentPage === totalPages}
+                    className={`px-3 py-1 rounded-lg border border-white border-opacity-20 ${currentPage === totalPages ? 'bg-white bg-opacity-5 text-blue-200 opacity-50 cursor-not-allowed' : 'bg-white bg-opacity-10 text-white hover:bg-opacity-20'}`}
+                  >
+                    Last
+                  </button>
+                </div>
               </div>
-              
-              <button 
-                onClick={() => paginate(currentPage + 1)} 
-                disabled={currentPage === totalPages}
-                className={`px-3 py-1 rounded border ${currentPage === totalPages ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-blue-600 hover:bg-blue-50'}`}
-              >
-                <FontAwesomeIcon icon={faChevronRight} />
-              </button>
-              
-              <button 
-                onClick={() => paginate(totalPages)} 
-                disabled={currentPage === totalPages}
-                className={`px-3 py-1 rounded border ${currentPage === totalPages ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-blue-600 hover:bg-blue-50'}`}
-              >
-                Last
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-50">
-          <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
-            <h2 className="text-lg font-bold mb-4 text-black">Edit Exam</h2>
-            {selectedExam && (
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                const updatedExam = {
-                  id: selectedExam.id,
-                  training: selectedExam.training,
-                  total_marks: e.target.total_marks.value,
-                  // Include other fields as necessary
-                };
-                handleUpdateExam(updatedExam);
-              }}>
-                <div className="mb-4">
-                  <label htmlFor="total_marks" className="text-black block text-sm font-medium mb-1">Total Marks</label>
-                  <input
-                    type="number"
-                    id="total_marks"
-                    name="total_marks"
-                    defaultValue={selectedExam.total_marks}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-                {/* Add more input fields as necessary */}
-                <div className="flex justify-end gap-2 mt-6">
-                  <button 
-                    type="button" 
-                    onClick={closeEditModal} 
-                    className="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    type="submit" 
-                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-                  >
-                    Update
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
+            </>
+          )}
         </div>
-      )}
+      </div>
+
+      {/* Footer */}
+      <footer className="bg-blue-900 py-6 px-6 text-white">
+        <div className="max-w-7xl mx-auto text-center">
+          <p className="text-blue-200 text-sm">
+            © {new Date().getFullYear()} National Cyber Security Authority. All rights reserved.
+          </p>
+          <p className="text-blue-200 text-sm mt-2">
+            8 KG 7 St, Kacyiru, Kigali-Rwanda | info@ncsa.gov.rw
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -1,44 +1,50 @@
+/* eslint-disable no-const-assign */
+/* eslint-disable react/no-unescaped-entities */
 /* eslint-disable no-unused-vars */
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
-import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/solid';
-import { ArrowPathIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
-import loginImage from '../../assets/pictures/abanyabuzuma2.jpg';
+import { Phone, Mail, Lock, Eye, EyeOff, ArrowLeft, Shield, User, Calendar, Users } from "lucide-react";
+import NCSALogo from "../../assets/pictures/Logo.png";
 
 const Register = () => {
   const navigate = useNavigate();
-  const webcamRef = useRef(null);
   const [formData, setFormData] = useState({
     phone: '',
-    role: 'Choose Role',
+    email: '',
     password: '',
     confirmPassword: '',
+    christianRole: 'christian',
   });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState(1); // Track the current step of the registration process
 
   const validateFields = () => {
     const newErrors = {};
 
+    // Phone validation
     if (!/^(078|079|072|073)\d{7}$/.test(formData.phone)) {
-      newErrors.phone = 'Phone number must be 10 digits starting with 078, 079, 072, or 073.';
+      newErrors.phone = "Please enter a valid Rwanda phone number (078/072/079/073)";
     }
 
-    if (formData.role === 'Choose Role') {
-      newErrors.role = 'You must select a role.';
+    // Email validation
+    if (formData.email === '') {
+      newErrors.email = "Email is required";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = "Please enter a valid email address";
     }
 
+    // Password validation
     if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/.test(formData.password)) {
-      newErrors.password = 'Password must contain at least 8 characters, including uppercase, lowercase, number, and special character.';
+      newErrors.password = "Password must be at least 8 characters with uppercase, lowercase, number, and special character";
     }
 
+    // Confirm password validation
     if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match.';
+      newErrors.confirmPassword = "Passwords do not match";
     }
 
     return newErrors;
@@ -54,19 +60,21 @@ const Register = () => {
     }
 
     const dataToSubmit = {
-      phone: formData.phone,
+      phone_number: formData.phone,
+      email: formData.email,
       password: formData.password,
-      role: formData.role,
+      confirmPassword: formData.confirmPassword,
+      christian_role: formData.christianRole,
+      role: "learner",
     };
 
     setLoading(true);
     try {
-      const response = await axios.post('http://127.0.0.1:8000/signup/', dataToSubmit);
+      const response = await axios.post('http://127.0.0.1:8000/register/', dataToSubmit);
 
       if (response.status === 201) {
-        setMessage('Registration successful!');
-        setStep(3); // Move to success step
-        setTimeout(() => navigate('/login'), 3000);
+        setMessage("Registration successful! Redirecting to login...");
+        setTimeout(() => navigate('/login'), 2000);
       }
     } catch (error) {
       if (error.response?.data) {
@@ -79,16 +87,22 @@ const Register = () => {
         if (backendErrors.password) {
           errorMessages.password = backendErrors.password;
         }
+        if (backendErrors.email) {
+          errorMessages.email = backendErrors.email;
+        }
+        if (backendErrors.christian_role) {
+          errorMessages.christianRole = backendErrors.christian_role;
+        }
 
         setErrors((prev) => ({
           ...prev,
           ...errorMessages,
-          form: backendErrors.error || 'An error occurred. Please try again.',
+          form: backendErrors.error || "Registration failed. Please try again.",
         }));
       } else {
         setErrors((prev) => ({
           ...prev,
-          form: 'An unexpected error occurred. Please try again.',
+          form: "An unexpected error occurred. Please try again.",
         }));
       }
     } finally {
@@ -105,323 +119,214 @@ const Register = () => {
       if (value !== formData.password) {
         setErrors((prev) => ({
           ...prev,
-          confirmPassword: 'Passwords do not match.',
+          confirmPassword: "Passwords do not match",
         }));
       }
     }
   };
 
-  const nextStep = () => {
-    const fieldsToValidate = step === 1 ? ['phone', 'role'] : ['password', 'confirmPassword'];
-    const stepErrors = {};
-    
-    fieldsToValidate.forEach(field => {
-      const fieldErrors = validateField(field);
-      if (fieldErrors) {
-        stepErrors[field] = fieldErrors;
-      }
-    });
-
-    if (Object.keys(stepErrors).length === 0) {
-      setStep(step + 1);
-    } else {
-      setErrors(stepErrors);
-    }
-  };
-
-  const prevStep = () => {
-    setStep(step - 1);
-  };
-
-  const validateField = (field) => {
-    switch (field) {
-      case 'phone':
-        return !/^(078|079|072|073)\d{7}$/.test(formData.phone) 
-          ? 'Phone number must be 10 digits starting with 078, 079, 072, or 073.' 
-          : null;
-      case 'role':
-        return formData.role === 'Choose Role' ? 'You must select a role.' : null;
-      case 'password':
-        return !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/.test(formData.password)
-          ? 'Password must contain at least 8 characters, including uppercase, lowercase, number, and special character.'
-          : null;
-      case 'confirmPassword':
-        return formData.password !== formData.confirmPassword ? 'Passwords do not match.' : null;
-      default:
-        return null;
-    }
-  };
-
-  // Password strength indicator
-  const getPasswordStrength = () => {
-    const { password } = formData;
-    if (!password) return { strength: 0, text: '', color: 'bg-gray-200' };
-    
-    let strength = 0;
-    if (password.length >= 8) strength += 1;
-    if (/[A-Z]/.test(password)) strength += 1;
-    if (/[a-z]/.test(password)) strength += 1;
-    if (/\d/.test(password)) strength += 1;
-    if (/[^A-Za-z0-9]/.test(password)) strength += 1;
-    
-    const strengthMap = {
-      1: { text: 'Very Weak', color: 'bg-red-500' },
-      2: { text: 'Weak', color: 'bg-orange-500' },
-      3: { text: 'Medium', color: 'bg-yellow-500' },
-      4: { text: 'Strong', color: 'bg-blue-500' },
-      5: { text: 'Very Strong', color: 'bg-green-500' }
-    };
-    
-    return { 
-      strength: (strength / 5) * 100, 
-      text: strengthMap[strength].text, 
-      color: strengthMap[strength].color 
-    };
-  };
-
-  const passwordStrength = getPasswordStrength();
-
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-purple-50 to-indigo-100">
-      <div className="bg-white rounded-2xl shadow-xl overflow-hidden w-full max-w-4xl mx-4">
-        <div className="grid grid-cols-1 lg:grid-cols-2">
-          {/* Left side - Image */}
-          <div className="hidden lg:block relative">
+    <div className="min-h-screen bg-gradient-to-b from-blue-900 to-blue-950">
+      {/* Header */}
+      <header className="bg-blue-900 py-4 px-6 shadow-md">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <div className="flex items-center">
             <img 
-              src={loginImage} 
-              alt="Health Connect" 
-              className="object-cover h-full w-full" 
+              src={NCSALogo} 
+              alt="NCSA Logo" 
+              className="h-12 mr-4"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-900/70 to-transparent flex flex-col justify-end p-8 text-white">
-              <h2 className="text-3xl font-bold mb-2">Health Connect</h2>
-              <p className="text-lg mb-6">Join our platform to connect with health workers and access better healthcare services.</p>
-              <div className="space-y-3">
-                <div className="flex items-center">
-                  <CheckCircleIcon className="h-5 w-5 mr-2 text-green-400" />
-                  <span>Easy appointment scheduling</span>
-                </div>
-                <div className="flex items-center">
-                  <CheckCircleIcon className="h-5 w-5 mr-2 text-green-400" />
-                  <span>Connect with qualified health workers</span>
-                </div>
-                <div className="flex items-center">
-                  <CheckCircleIcon className="h-5 w-5 mr-2 text-green-400" />
-                  <span>Access healthcare services efficiently</span>
-                </div>
-              </div>
-            </div>
+            <h1 className="text-white text-2xl font-bold">National Cyber Security Authority</h1>
           </div>
-          
-          {/* Right side - Form */}
-          <div className="p-8">
-            <div className="text-center mb-8">
-              <h2 className="text-3xl font-bold text-gray-800">Create Account</h2>
-              <p className="text-gray-600 mt-2">Join our healthcare community today</p>
-            </div>
+        </div>
+      </header>
 
+      {/* Main Content */}
+      <div className="relative z-10 flex flex-col items-center justify-center px-8 py-12">
+        {/* Registration Title */}
+        <h1 className="text-4xl md:text-5xl font-bold text-white mb-8 text-center">
+          Secure Account Registration
+        </h1>
+
+        {/* Registration Form Container */}
+        <div className="w-full max-w-4xl bg-white bg-opacity-10 rounded-2xl p-8 shadow-lg border border-white border-opacity-20">
+          <div className="text-center mb-6">
+            <h2 className="text-2xl font-bold text-white mb-2">Create Your Secure Account</h2>
+            <p className="text-blue-200">Join our cybersecurity community</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
             {errors.form && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+              <div className="p-3 rounded-lg bg-red-600 text-white text-sm">
                 {errors.form}
               </div>
             )}
             
-            {step === 3 ? (
-              <div className="text-center py-8">
-                <div className="flex justify-center">
-                  <CheckCircleIcon className="h-16 w-16 text-green-500 mb-4" />
-                </div>
-                <h3 className="text-2xl font-bold text-gray-800 mb-2">Registration Successful!</h3>
-                <p className="text-gray-600 mb-6">You will be redirected to the login page shortly...</p>
-                <button
-                  onClick={() => navigate('/login')}
-                  className="w-full bg-indigo-600 text-white py-3 rounded-lg shadow-md hover:bg-indigo-700 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                >
-                  Go to Login
-                </button>
+            {message && (
+              <div className="p-3 rounded-lg bg-green-600 text-white text-sm">
+                {message}
               </div>
-            ) : (
-              <form className="space-y-4" onSubmit={handleSubmit}>
-                {/* Step indicators */}
-                <div className="flex justify-center mb-6">
-                  <div className="flex items-center space-x-2">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step >= 1 ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-600'}`}>1</div>
-                    <div className={`w-16 h-1 ${step >= 2 ? 'bg-indigo-600' : 'bg-gray-200'}`}></div>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step >= 2 ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-600'}`}>2</div>
-                  </div>
-                </div>
-                
-                {step === 1 && (
-                  <>
-                    {/* Step 1: Account Type */}
-                    <div className="space-y-4">
-                      <div>
-                        <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-                        <div className="relative">
-                          <input
-                            id="phone"
-                            name="phone"
-                            type="tel"
-                            value={formData.phone}
-                            onChange={handleChange}
-                            className="w-full text-gray-500 px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                            placeholder="e.g., 0781234567"
-                            required
-                          />
-                        </div>
-                        {errors.phone && <p className="mt-1 text-sm text-red-600">{errors.phone}</p>}
-                      </div>
-                      
-                      <div>
-                        <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-1">Select Your Role</label>
-                        <select
-                          id="role"
-                          name="role"
-                          value={formData.role}
-                          onChange={handleChange}
-                          className="w-full text-gray-500 px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                          required
-                        >
-                          <option value="Choose Role" disabled>Choose Role</option>
-                          <option value="citizen">Citizen</option>
-                          <option value="chw">Health Worker</option>
-                        </select>
-                        {errors.role && <p className="mt-1 text-sm text-red-600">{errors.role}</p>}
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {step === 2 && (
-                  <>
-                    {/* Step 2: Create Password */}
-                    <div className="space-y-4">
-                      <div>
-                        <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Create Password</label>
-                        <div className="relative">
-                          <input
-                            id="password"
-                            name="password"
-                            type={showPassword ? 'text' : 'password'}
-                            value={formData.password}
-                            onChange={handleChange}
-                            className="w-full text-gray-500 px-4 py-3 pr-10 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                            placeholder="Create a strong password"
-                            required
-                          />
-                          <button
-                            type="button"
-                            className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                            onClick={() => setShowPassword(!showPassword)}
-                          >
-                            {showPassword ? 
-                              <EyeIcon className="h-5 w-5 text-gray-500" /> : 
-                              <EyeSlashIcon className="h-5 w-5 text-gray-500" />
-                            }
-                          </button>
-                        </div>
-                        
-                        {/* Password strength indicator */}
-                        <div className="mt-2">
-                          <div className="w-full bg-gray-200 rounded-full h-2">
-                            <div 
-                              className={`h-2 rounded-full ${passwordStrength.color}`} 
-                              style={{ width: `${passwordStrength.strength}%` }}>
-                            </div>
-                          </div>
-                          <p className="text-xs text-gray-600 mt-1">{formData.password ? `Password strength: ${passwordStrength.text}` : ''}</p>
-                        </div>
-                        
-                        {errors.password && <p className="mt-1 text-sm text-red-600">{errors.password}</p>}
-                      </div>
-                      
-                      <div>
-                        <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
-                        <div className="relative">
-                          <input
-                            id="confirmPassword"
-                            name="confirmPassword"
-                            type={showConfirmPassword ? 'text' : 'password'}
-                            value={formData.confirmPassword}
-                            onChange={handleChange}
-                            className="w-full text-gray-500 px-4 py-3 pr-10 rounded-lg border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                            placeholder="Confirm your password"
-                            required
-                          />
-                          <button
-                            type="button"
-                            className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          >
-                            {showConfirmPassword ? 
-                              <EyeIcon className="h-5 w-5 text-gray-500" /> : 
-                              <EyeSlashIcon className="h-5 w-5 text-gray-500" />
-                            }
-                          </button>
-                        </div>
-                        {errors.confirmPassword && <p className="mt-1 text-sm text-red-600">{errors.confirmPassword}</p>}
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Navigation buttons */}
-                <div className="pt-4">
-                  {step === 1 ? (
-                    <button
-                      type="button"
-                      className="w-full bg-indigo-600 text-white py-3 rounded-lg shadow-md hover:bg-indigo-700 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                      onClick={nextStep}
-                    >
-                      Continue
-                    </button>
-                  ) : step === 2 ? (
-                    <div className="flex space-x-4">
-                      <button
-                        type="button"
-                        className="w-1/2 bg-gray-200 text-gray-800 py-3 rounded-lg hover:bg-gray-300 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2"
-                        onClick={prevStep}
-                      >
-                        Back
-                      </button>
-                      <button
-                        type="submit"
-                        className="w-1/2 bg-indigo-600 text-white py-3 rounded-lg shadow-md hover:bg-indigo-700 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                        disabled={loading}
-                      >
-                        {loading ? (
-                          <span className="flex items-center justify-center">
-                            <ArrowPathIcon className="animate-spin h-5 w-5 mr-2" />
-                            Signing up...
-                          </span>
-                        ) : (
-                          'Create Account'
-                        )}
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </form>
             )}
-            
-            <div className="mt-6 text-center">
-              <p className="text-gray-600">
-                Already have an account?{' '}
-                <Link to="/login" className="text-indigo-600 hover:text-indigo-800 font-medium">
-                  Sign in
+
+            {/* Contact Information Section */}
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <Mail className="h-5 w-5 text-blue-300" />
+                Contact Information
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Phone Number Input */}
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Phone className="h-5 w-5 text-blue-300" />
+                  </div>
+                  <input
+                    type="tel"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    placeholder="Enter Phone number"
+                    className="w-full py-4 pl-12 pr-4 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    required
+                  />
+                  {errors.phone && <p className="mt-1 text-red-300 text-sm">{errors.phone}</p>}
+                </div>
+
+                {/* Email Input */}
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Mail className="h-5 w-5 text-blue-300" />
+                  </div>
+                  <input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    placeholder="Enter Email address"
+                    className="w-full py-4 pl-12 pr-4 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    required
+                  />
+                  {errors.email && <p className="mt-1 text-red-300 text-sm">{errors.email}</p>}
+                </div>
+              </div>
+            </div>
+
+            {/* Security Section */}
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                <Shield className="h-5 w-5 text-blue-300" />
+                Security
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Password Input */}
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Shield className="h-5 w-5 text-blue-300" />
+                  </div>
+                  <input
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={handleChange}
+                    placeholder="Enter Password"
+                    className="w-full py-4 pl-12 pr-12 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    required
+                  />
+                  <div
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center cursor-pointer"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-5 w-5 text-blue-300" />
+                    ) : (
+                      <Eye className="h-5 w-5 text-blue-300" />
+                    )}
+                  </div>
+                  {errors.password && <p className="mt-1 text-red-300 text-sm">{errors.password}</p>}
+                </div>
+
+                {/* Confirm Password Input */}
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Lock className="h-5 w-5 text-blue-300" />
+                  </div>
+                  <input
+                    name="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
+                    placeholder="Confirm Password"
+                    className="w-full py-4 pl-12 pr-12 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    required
+                  />
+                  <div
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center cursor-pointer"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-5 w-5 text-blue-300" />
+                    ) : (
+                      <Eye className="h-5 w-5 text-blue-300" />
+                    )}
+                  </div>
+                  {errors.confirmPassword && <p className="mt-1 text-red-300 text-sm">{errors.confirmPassword}</p>}
+                </div>
+              </div>
+            </div>
+
+            {/* Register Button */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition duration-300 shadow hover:shadow-lg disabled:opacity-50 mt-6"
+            >
+              {loading ? (
+                <div className="flex items-center justify-center">
+                  <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                </div>
+              ) : (
+                "Create Secure Account"
+              )}
+            </button>
+
+            {/* Existing User Link */}
+            <div className="text-center pt-4">
+              <p className="text-blue-200">
+                Already have an account?{" "}
+                <Link to="/login" className="text-white font-semibold hover:underline">
+                  Sign in here
                 </Link>
               </p>
             </div>
-            <div className="mt-6 text-center">
-              <p className="text-gray-600">
-            
-                <Link to="/" className="text-indigo-600 hover:text-indigo-800 font-medium">
-                  Back Home
-                </Link>
-              </p>
-            </div>
-          </div>
+          </form>
+        </div>
+
+        {/* Back to Home */}
+        <div className="mt-8">
+          <Link
+            to="/"
+            className="text-blue-300 hover:text-white flex items-center justify-center gap-2 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Homepage
+          </Link>
         </div>
       </div>
+
+      {/* Footer */}
+      <footer className="bg-blue-900 py-6 px-6 text-white">
+        <div className="max-w-7xl mx-auto text-center">
+          <p className="text-blue-200 text-sm">
+            © {new Date().getFullYear()} National Cyber Security Authority. All rights reserved.
+          </p>
+          <p className="text-blue-200 text-sm mt-2">
+            8 KG 7 St, Kacyiru, Kigali-Rwanda | info@ncsa.gov.rw
+          </p>
+        </div>
+      </footer>
     </div>
   );
 };

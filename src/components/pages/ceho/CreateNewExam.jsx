@@ -1,14 +1,16 @@
 /* eslint-disable no-unused-vars */
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
-import { LockClosedIcon, ArrowPathIcon } from "@heroicons/react/20/solid";
+import { BookOpen, ArrowLeft, Check, Loader2 } from "lucide-react";
+import NCSALogo from "../../../assets/pictures/Logo.png";
 
 const AdminCreateExam = () => {
   const [trainings, setTrainings] = useState([]);
   const [selectedTraining, setSelectedTraining] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -42,6 +44,7 @@ const AdminCreateExam = () => {
   
     setLoading(true);
     setErrorMessage("");
+    setSuccessMessage("");
   
     try {
       await axios.post(
@@ -54,13 +57,13 @@ const AdminCreateExam = () => {
           },
         }
       );
-      alert("Exam created successfully");
-      navigate("/admin/exams");
+      setSuccessMessage("Exam created successfully! Redirecting...");
+      setTimeout(() => navigate("/admin/exams"), 2000);
     } catch (error) {
       console.error("Error creating exam:", error);
       let message = "Error creating the exam. Please try again.";
       if (error.response && error.response.data && error.response.data.error) {
-        message = error.response.data.error; // Show the error message from the backend
+        message = error.response.data.error;
       }
       setErrorMessage(message);
     } finally {
@@ -69,62 +72,120 @@ const AdminCreateExam = () => {
   };
 
   return (
-    <div className="flex min-h-full flex-1 flex-col justify-center px-6 py-12 lg:px-8 bg-white">
-      <div className="sm:mx-auto sm:w-full sm:max-w-sm">
-        <h2 className="mt-10 text-center text-2xl font-bold leading-9 tracking-tight text-gray-900">
-          Create New Exam
-        </h2>
-      </div>
-
-      {errorMessage && (
-        <div className="text-red-600 text-center mt-4">
-          <p>{errorMessage}</p>
+    <div className="min-h-screen bg-gradient-to-b from-blue-900 to-blue-950">
+      {/* Header */}
+      <header className="bg-blue-900 py-4 px-6 shadow-md">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <div className="flex items-center">
+            <img 
+              src={NCSALogo} 
+              alt="NCSA Logo" 
+              className="h-12 mr-4"
+            />
+            <h1 className="text-white text-2xl font-bold">National Cyber Security Authority</h1>
+          </div>
         </div>
-      )}
+      </header>
 
-      <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">
-        <form className="space-y-6" onSubmit={handleSubmit}>
-          <div>
-            <label htmlFor="training" className="block text-sm font-medium leading-6 text-gray-900">
-              Select Training
-            </label>
-            <div className="mt-2">
+      {/* Main Content */}
+      <div className="relative z-10 flex flex-col items-center justify-center px-8 py-12">
+        {/* Page Title */}
+        <h1 className="text-4xl md:text-5xl font-bold text-white mb-8 text-center">
+          Create New Exam
+        </h1>
+
+        {/* Form Container */}
+        <div className="w-full max-w-md bg-white bg-opacity-10 rounded-2xl p-8 shadow-lg border border-white border-opacity-20">
+          <div className="text-center mb-6">
+            <h2 className="text-2xl font-bold text-white mb-2">Exam Creation</h2>
+            <p className="text-blue-200">Select a training to create an exam</p>
+          </div>
+
+          {/* Error Message */}
+          {errorMessage && (
+            <div className="p-3 rounded-lg bg-red-600 text-white text-sm mb-4">
+              {errorMessage}
+            </div>
+          )}
+
+          {/* Success Message */}
+          {successMessage && (
+            <div className="p-3 rounded-lg bg-green-600 text-white text-sm mb-4">
+              {successMessage}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Training Selection */}
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <BookOpen className="h-5 w-5 text-blue-300" />
+              </div>
               <select
                 id="training"
                 name="training"
                 value={selectedTraining}
                 onChange={(e) => setSelectedTraining(e.target.value)}
                 required
-                className="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
+                className="w-full py-4 pl-12 pr-4 bg-white bg-opacity-10 border border-white border-opacity-30 rounded-xl text-white placeholder-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-300 appearance-none"
               >
-                <option value="">Select Training</option>
+                <option value="" disabled className="bg-blue-900">Select Training</option>
                 {trainings.map((training) => (
-                  <option key={training.id} value={training.id}>
+                  <option 
+                    key={training.id} 
+                    value={training.id}
+                    className="bg-blue-900"
+                  >
                     {training.name}
                   </option>
                 ))}
               </select>
             </div>
-          </div>
 
-          <div>
+            {/* Submit Button */}
             <button
               type="submit"
-              className="group relative flex w-full justify-center rounded-md bg-purple-500 px-3 py-2 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
               disabled={loading}
+              className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition duration-300 shadow hover:shadow-lg disabled:opacity-50 mt-6 flex items-center justify-center"
             >
-              <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                {loading ? (
-                  <ArrowPathIcon className="h-5 w-5 text-white animate-spin" aria-hidden="true" />
-                ) : (
-                  <LockClosedIcon className="h-5 w-5 text-white group-hover:text-purple-400" aria-hidden="true" />
-                )}
-              </span>
-              {loading ? "Submitting..." : "Create Exam"}
+              {loading ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                  Creating Exam...
+                </>
+              ) : (
+                <>
+                  <Check className="h-5 w-5 mr-2" />
+                  Create Exam
+                </>
+              )}
             </button>
-          </div>
-        </form>
+
+            {/* Back Link */}
+            <div className="text-center pt-4">
+              <Link 
+                to="/admin/exams" 
+                className="text-blue-200 hover:text-white flex items-center justify-center gap-2 transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Exams List
+              </Link>
+            </div>
+          </form>
+        </div>
       </div>
+
+      {/* Footer */}
+      <footer className="bg-blue-900 py-6 px-6 text-white">
+        <div className="max-w-7xl mx-auto text-center">
+          <p className="text-blue-200 text-sm">
+            © {new Date().getFullYear()} National Cyber Security Authority. All rights reserved.
+          </p>
+          <p className="text-blue-200 text-sm mt-2">
+            8 KG 7 St, Kacyiru, Kigali-Rwanda | info@ncsa.gov.rw
+          </p>
+        </div>
+      </footer>
     </div>
   );
 };
