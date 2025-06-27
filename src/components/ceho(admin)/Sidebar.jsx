@@ -1,67 +1,141 @@
+/* eslint-disable react/prop-types */
 /* eslint-disable no-unused-vars */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FaUsers } from 'react-icons/fa';
 import { MdDashboard } from 'react-icons/md';
 import { BiSolidInstitution } from 'react-icons/bi';
+import { HiMiniClipboardDocument } from 'react-icons/hi2';
+import { SiGoogleclassroom } from 'react-icons/si';
+import { PiStudentFill } from 'react-icons/pi';
+import { GiNotebook } from 'react-icons/gi';
+import { LiaUserNurseSolid } from 'react-icons/lia';
+import { 
+  RiMenuFoldLine,
+  RiMenuUnfoldLine,
+  RiLogoutBoxRLine
+} from 'react-icons/ri';
 import { Link } from 'react-router-dom';
-import Logo from '../../assets/pictures/logo_lil.jpeg';
-import { FcDepartment } from 'react-icons/fc';
-import { HiMiniClipboardDocument } from "react-icons/hi2";
-import { SiGoogleclassroom } from "react-icons/si";
-import { PiStudentFill } from "react-icons/pi";
-import { GiNotebook } from "react-icons/gi";
-import { LiaUserNurseSolid } from "react-icons/lia";
+import Logo from '../../assets/pictures/Logo.png';
 
-function Sidebar() {
+function Sidebar({ isOpen, toggleSidebar }) {
+  // const location = useLocation();
   const [activeLink, setActiveLink] = useState(null);
+  const [userData, setUserData] = useState(null);
 
-  const handleLinkClick = (index) => {
-    setActiveLink(index);
+  useEffect(() => {
+    const storedUserData = localStorage.getItem('userData');
+    if (storedUserData) {
+      setUserData(JSON.parse(storedUserData));
+    }
+  }, []);
+
+  // Update active link based on current route
+  useEffect(() => {
+    const path = location.pathname;
+    if (path.includes('dashboard')) setActiveLink(0);
+    else if (path.includes('users')) setActiveLink(1);
+    else if (path.includes('services')) setActiveLink(2);
+    else if (path.includes('training')) setActiveLink(3);
+    else if (path.includes('worker')) setActiveLink(4);
+    else if (path.includes('learner')) setActiveLink(5);
+    else if (path.includes('exams')) setActiveLink(6);
+    else if (path.includes('results')) setActiveLink(7);
+    else if (path.includes('reports')) setActiveLink(8);
+  }, [location]);
+
+  const handleNavigationClick = () => {
+    // Close sidebar on mobile after clicking a link
+    if (window.innerWidth < 768) {
+      toggleSidebar();
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('userData');
+    localStorage.removeItem('token');
+    window.location.href = '/login';
   };
 
   const Sidebar_Links = [
-    { id: 1, name: 'Dashboard', path: '/admin', icon: <MdDashboard /> },
-    { id: 2, name: 'Users', path: '/admin/users', icon: <FaUsers /> },
-    { id: 3, name: 'Services', path: '/admin/services', icon: <GiNotebook /> },
-    { id: 4, name: 'Training', path: '/admin/training', icon: <GiNotebook /> },
-    { id: 5, name: 'CHW', path: '/admin/worker', icon: <LiaUserNurseSolid /> },
-    { id: 6, name: 'Training Candidates', path: '/admin/learner', icon: <PiStudentFill /> },
-    { id: 7, name: 'Exam', path: '/admin/exams', icon: <BiSolidInstitution /> },
-    
-    { id: 8, name: 'Exam Results', path: '/admin/results', icon: <HiMiniClipboardDocument /> },
-    { id: 9, name: 'Reports', path: '/admin/reports', icon: <FcDepartment /> },
-    // { id: 9, name: 'Activities', path: '/admin/activities', icon: <FcDepartment /> },
-    // { id: 10, name: 'Appointments', path: '/admin/appointments', icon: <FcDepartment /> },
+    { id: 1, name: 'Dashboard', path: '/admin', icon: <MdDashboard size={20} /> },
+    { id: 2, name: 'Users', path: '/admin/users', icon: <FaUsers size={20} /> },
+    { id: 4, name: 'Training', path: '/admin/training', icon: <GiNotebook size={20} /> },
+    { id: 5, name: 'Learners', path: '/admin/worker', icon: <LiaUserNurseSolid size={20} /> },
+    { id: 6, name: 'Training Candidates', path: '/admin/learner', icon: <PiStudentFill size={20} /> },
+    { id: 7, name: 'Exam', path: '/admin/exams', icon: <BiSolidInstitution size={20} /> },
+    { id: 8, name: 'Exam Results', path: '/admin/results', icon: <HiMiniClipboardDocument size={20} /> },
+    { id: 9, name: 'Profile', path: '/admin/profile', icon: <HiMiniClipboardDocument size={20} /> },
   ];
 
   return (
-    <div className="w-16 md:w-56 fixed left-0 top-0 z-10 h-screen bg-white shadow-md overflow-y-auto">
-      <div className="mb-8 flex justify-center md:block">
-        <img src={Logo} alt="Logo" className="w-10 md:w-20" />
-      </div>
-      <ul className="mt-6 space-y-6">
-        {Sidebar_Links.map((link, index) => (
-          <li key={index} className="relative">
-            <div
-              className={`font-medium rounded-md py-2 px-5 hover:bg-gray-100 hover:text-indigo-500 ${activeLink === index ? 'bg-indigo-100 text-indigo-500' : ''}`}
-              onClick={() => handleLinkClick(index)}
-            >
-              <div className="flex items-center justify-between">
-                <Link to={link.path || '#'} className="flex items-center justify-center md:justify-start md:space-x-5">
-                  <span className="text-indigo-500">{link.icon}</span>
-                  <span className="text-sm text-gray-500 md:flex hidden">{link.name}</span>
-                </Link>
-              </div>
+    <>
+      {/* Mobile Overlay */}
+      {isOpen && (
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-50 z-20 md:hidden"
+          onClick={toggleSidebar}
+        />
+      )}
+
+      {/* Sidebar Container */}
+      <div 
+        className={`fixed left-0 top-0 z-30 h-screen pt-4 bg-white shadow-xl transition-all duration-300 ease-in-out
+        ${isOpen ? 'w-64 translate-x-0' : 
+          window.innerWidth < 768 ? '-translate-x-full' : 'w-20 translate-x-0'}`}
+      >
+        {/* Sidebar Content */}
+        <div className="h-full flex flex-col overflow-hidden">
+          {/* Logo and Toggle */}
+          <div className="flex items-center justify-between px-4 pb-6 border-b">
+            <div className="flex items-center space-x-2">
+              <img src={Logo} alt="Logo" className="h-10" />
+              {isOpen && <span className="text-gray-800 font-bold text-lg">Admin Portal</span>}
             </div>
-          </li>
-        ))}
-      </ul>
-      {/* <div className="w-full absolute bottom-5 left-0 px-4 py-4 text-center cursor-pointer">
-        <p className="flex space-x-2 text-xs text-white py-2 px-5 bg-gradient-to-r from-indigo-500 to-violet-600 rounded-full">
-          <span>?</span><span>Need help</span>
-        </p>
-      </div> */}
-    </div>
+            <button 
+              onClick={toggleSidebar}
+              className="text-gray-600 hover:text-indigo-500 p-2 rounded-lg"
+            >
+              {isOpen ? <RiMenuFoldLine size={20} /> : <RiMenuUnfoldLine size={20} />}
+            </button>
+          </div>
+
+          {/* Navigation Links */}
+          <nav className="flex-1 overflow-y-auto py-4">
+            <ul className="space-y-2 px-2">
+              {Sidebar_Links.map((link, index) => (
+                <li key={link.id}>
+                  <Link
+                    to={link.path}
+                    onClick={handleNavigationClick}
+                    className={`flex items-center p-3 rounded-lg transition-colors
+                      ${activeLink === index 
+                        ? 'bg-indigo-100 text-indigo-500' 
+                        : 'text-gray-600 hover:bg-gray-100 hover:text-indigo-500'
+                      }
+                      ${isOpen ? 'justify-start space-x-4' : 'flex-col justify-center'}`}
+                  >
+                    <span className="text-xl">{link.icon}</span>
+                    <span className={`${isOpen ? 'text-sm' : 'text-xs mt-1'}`}>{link.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Logout Button */}
+          <div className="px-2 pb-4">
+            <button
+              onClick={handleLogout}
+              className={`w-full flex items-center p-3 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-indigo-500 transition-colors
+                ${isOpen ? 'justify-start space-x-4' : 'flex-col justify-center'}`}
+            >
+              <RiLogoutBoxRLine className="text-xl" />
+              <span className={`${isOpen ? 'text-sm' : 'text-xs mt-1'}`}>Logout</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 

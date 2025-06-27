@@ -68,6 +68,9 @@ import CreateService from "./components/pages/ceho/CreateService.jsx";
 import EnhancedCameraRegistration from "./components/pages/chw/RegisterWorker.jsx";
 import ManageLearners from "./components/pages/ceho/Workers.jsx";
 import LearnerTrainings from "./components/pages/chw/Trainings.jsx";
+import Admin_CertificateView from "./components/pages/ceho/Certificate.jsx";
+import AdminProfile from "./components/pages/ceho/AdminProfile.jsx";
+import LearnerProfile from "./components/pages/chw/Profile.jsx";
 
 
 
@@ -139,6 +142,8 @@ const App = () => {
             <Route path="/admin/viewService/:id" element={<AdminViewService />} />
             <Route path="/admin/editService/:id" element={<EditService />} />
             <Route path="/admin/createService/" element={<CreateService />} />
+            <Route path="/admin/viewresult/:id" element={<Admin_CertificateView />} />
+            <Route path="/admin/profile" element={<AdminProfile />} />
 
           </Route>
 
@@ -162,6 +167,7 @@ const App = () => {
             <Route path="/learner/myReports" element={<CommunityHealthWorkManageReports />} />
             <Route path="/learner/activities" element={<CommunityHealthWorkManageActivities />} />
             <Route path="/learner/viewCertificate/:id" element={<CommunityHealthWork_CertificateView />} />
+            <Route path="/learner/profile" element={<LearnerProfile />} />
 
           </Route>
               {/* End of community health work route*/}

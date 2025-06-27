@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
 import Webcam from "react-webcam";
+import { Shield, Camera, ArrowLeft, CheckCircle, XCircle } from "lucide-react";
 
 // Shuffle function remains the same
 const shuffleArray = (array) => {
@@ -29,6 +30,7 @@ function CommunityHealthWork_TakeTrainingExam() {
   const [errorMessage, setErrorMessage] = useState("");
   const [pictureMatchScore, setPictureMatchScore] = useState(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [showMatchScore, setShowMatchScore] = useState(false);
   const navigate = useNavigate();
 
   const storedUserData = localStorage.getItem("userData");
@@ -44,7 +46,6 @@ function CommunityHealthWork_TakeTrainingExam() {
 
   const webcamRef = useRef(null);
 
-  // Rest of your fetching functions remain the same
   useEffect(() => {
     const fetchExamByTrainingId = async () => {
       try {
@@ -69,9 +70,7 @@ function CommunityHealthWork_TakeTrainingExam() {
           axiosConfig
         );
 
-        // Shuffle the questions
         const shuffledQuestions = shuffleArray(res.data.questions || []);
-        // Shuffle the choices within each question
         const shuffledQuestionsWithChoices = shuffledQuestions.map(question => ({
           ...question,
           choices: shuffleArray(question.choices),
@@ -110,23 +109,25 @@ function CommunityHealthWork_TakeTrainingExam() {
     }));
   };
 
-  // Capture image function - simplified from the first component
   const capture = () => {
     const capturedImageSrc = webcamRef.current.getScreenshot();
     setImageSrc(capturedImageSrc);
     setImageCaptured(true);
   };
 
-  // Retake image function - simplified from the first component
   const retakeImage = () => {
     setImageSrc(null);
     setImageCaptured(false);
+    setErrorMessage("");
+    setPictureMatchScore(null);
+    setShowMatchScore(false);
   };
 
-  // Submit and other functions remain the same
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage("");
+    setPictureMatchScore(null);
+    setShowMatchScore(false);
 
     if (Object.keys(selectedAnswers).length !== questionsData.length) {
       setErrorMessage("Please answer all questions.");
@@ -180,17 +181,25 @@ function CommunityHealthWork_TakeTrainingExam() {
 
           const formattedMatchScore = parseFloat(response.data.match_score).toFixed(2);
           setPictureMatchScore(formattedMatchScore);
+          setShowMatchScore(true);
 
           if (isPassed) {
             setResultMessage(`Congratulations for passing the exam with ${percentage}%! You can now view the award on the certificate panel!`);
-            setResultColor("green");
+            setResultColor("text-green-400");
+            // navigate('/learner/myCertificates');
           } else {
             setResultMessage(`Unfortunately, the ${percentage}% marks you have got do not allow you to pass the exam. You can retake the training.`);
-            setResultColor("red");
+            setResultColor("text-red-400");
           }
         } catch (err) {
           if (err.response && err.response.data.error) {
             setErrorMessage(err.response.data.error);
+            
+            if (err.response.data.match_score !== undefined) {
+              const formattedMatchScore = parseFloat(err.response.data.match_score).toFixed(2);
+              setPictureMatchScore(formattedMatchScore);
+              setShowMatchScore(true);
+            }
           } else {
             setErrorMessage("An error occurred while submitting the result.");
           }
@@ -216,143 +225,245 @@ function CommunityHealthWork_TakeTrainingExam() {
   };
 
   return (
-    <div className="p-6 bg-white min-h-screen">
-      {loading ? (
-        <div className="text-center text-gray-500">Loading...</div>
-      ) : (
-        <div className="max-w-4xl mx-auto">
-          <h1 className="text-2xl font-bold mb-4 text-black">EXAM PAGE</h1>
+    <div className="min-h-screen bg-gradient-to-b from-blue-900 to-blue-950">
+      {/* Header */}
+      <div className="bg-blue-900 py-4 px-6 shadow-md">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <div className="flex items-center">
+            <Shield className="h-8 w-8 text-white mr-2" />
+            <h1 className="text-white text-xl font-bold">Exam Portal</h1>
+          </div>
+          <button 
+            onClick={() => navigate(-1)}
+            className="flex items-center text-blue-200 hover:text-white transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            Back
+          </button>
+        </div>
+      </div>
 
-          {/* Display Error Message */}
-          {errorMessage && (
-            <div className="text-red-500 mb-4">{errorMessage}</div>
-          )}
-
-          {/* Exam Instructions */}
-          <h2 className="text-lg font-semibold mb-2 text-red-700">Instructions:</h2>
-          <ul className="list-disc list-inside mb-4 text-gray-700">
-            <li>The system will check whether the person doing the exam is the right person by validating your face and strictly disqualify you if you are not the right one.</li>
-            <li>The average marks for passing the exam is 80%. If you do not reach that mark, you are advised to re-take the training in order to pass the exam.</li>
-            <li>Your picture is privately kept for your security.</li>
-            <li>After completing this course with expected marks, you will be awarded a professional certificate that will help in your future career.</li>
-            <li>Good luck!</li>
-          </ul>
-
-          {/* Result Message */}
-          {isSubmitted && (
-            <div className="mt-4">
-              <h2 className="text-lg font-semibold" style={{ color: resultColor }}>
-                {resultMessage}
-              </h2>
+      {/* Main Content */}
+      <div className="relative z-10 flex flex-col items-center justify-center px-4 py-8">
+        {loading ? (
+          <div className="text-center text-blue-200">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-white"></div>
+            <p className="mt-2">Loading exam questions...</p>
+          </div>
+        ) : (
+          <div className="w-full max-w-6xl">
+            {/* Exam Title */}
+            <div className="text-center mb-8">
+              <h1 className="text-3xl font-bold text-white mb-2">EXAMINATION</h1>
+              <h2 className="text-xl text-blue-300">{trainingName}</h2>
             </div>
-          )}
 
-          {/* Responsive Flexbox Layout for Webcam and Questions */}
-          <div className="flex flex-col md:flex-row justify-between">
-            {/* Webcam Component - Updated to match the first component's approach */}
-            <div className="mb-6 md:w-1/2 md:pr-4">
-              <div className="flex flex-col items-center">
-                <label className="block text-sm font-medium leading-6 text-gray-900 mb-2">
-                  Capture your image for identity verification
-                </label>
-                {!imageCaptured ? (
-                  <>
-                    <Webcam
-                      audio={false}
-                      ref={webcamRef}
-                      screenshotFormat="image/png"
-                      className="w-full max-w-xs rounded-md border-2 border-gray-300"
-                    />
-                    <button
-                      type="button"
-                      onClick={capture}
-                      className="mt-2 flex w-full justify-center rounded-md bg-blue-600 py-2 px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-                    >
-                      Capture Image
-                    </button>
-                  </>
-                ) : (
-                  <div className="mt-4 w-full max-w-xs">
-                    <p className="text-sm text-gray-700 mb-2">Captured Image:</p>
-                    <img src={imageSrc} alt="Captured" className="w-full rounded-md border-2 border-gray-300" />
-                    <button
-                      type="button"
-                      onClick={retakeImage}
-                      className="mt-2 flex w-full justify-center rounded-md bg-red-600 py-2 px-4 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                    >
-                      Retake Picture
-                    </button>
+            {/* Error Message */}
+            {errorMessage && (
+              <div className="p-4 mb-6 rounded-lg bg-red-600 text-white text-center">
+                {errorMessage}
+              </div>
+            )}
+
+            {/* Face Recognition Results */}
+            {showMatchScore && pictureMatchScore !== null && (
+              <div className="mb-6 p-4 rounded-xl bg-blue-800 border border-blue-700">
+                <h3 className="text-lg font-semibold text-white mb-2 flex items-center">
+                  {parseFloat(pictureMatchScore) >= 0.7 ? (
+                    <CheckCircle className="h-5 w-5 text-green-400 mr-2" />
+                  ) : (
+                    <XCircle className="h-5 w-5 text-red-400 mr-2" />
+                  )}
+                  Face Verification Results
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-blue-100">
+                      <span className="font-medium">Match Score:</span> {pictureMatchScore}
+                    </p>
+                    <p className="text-sm text-blue-200">
+                      (Minimum required: 0.70)
+                    </p>
                   </div>
-                )}
+                  <div>
+                    <p className={parseFloat(pictureMatchScore) >= 0.7 ? "text-green-300" : "text-red-300"}>
+                      {parseFloat(pictureMatchScore) >= 0.7 
+                        ? "✅ Verification successful" 
+                        : "❌ Verification failed - Please retake your photo"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Exam Instructions */}
+            <div className="mb-8 p-6 rounded-xl bg-blue-800 border border-blue-700">
+              <h2 className="text-xl font-semibold text-white mb-4 flex items-center">
+                <Shield className="h-5 w-5 mr-2" />
+                Important Instructions
+              </h2>
+              <ul className="space-y-3 text-blue-100">
+                <li className="flex items-start">
+                  <span className="inline-block mr-2">•</span>
+                  <span>The system will verify your identity through facial recognition. Any mismatch will result in disqualification.</span>
+                </li>
+                <li className="flex items-start">
+                  <span className="inline-block mr-2">•</span>
+                  <span>A minimum score of 80% is required to pass the exam.</span>
+                </li>
+                <li className="flex items-start">
+                  <span className="inline-block mr-2">•</span>
+                  <span>Your photo will be securely stored for verification purposes only.</span>
+                </li>
+                <li className="flex items-start">
+                  <span className="inline-block mr-2">•</span>
+                  <span>Successful completion will grant you a professional certificate.</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* Result Message */}
+            {isSubmitted && (
+              <div className={`mb-8 p-6 rounded-xl ${resultColor.includes("green") ? "bg-green-900/50" : "bg-red-900/50"} border ${resultColor.includes("green") ? "border-green-700" : "border-red-700"}`}>
+                <p className={`text-lg ${resultColor} font-medium`}>
+                  {resultMessage}
+                </p>
+              </div>
+            )}
+
+            {/* Exam Content */}
+            <div className="flex flex-col lg:flex-row gap-8">
+              {/* Webcam Section */}
+              <div className="lg:w-1/3">
+                <div className="bg-blue-800/50 border border-blue-700 rounded-xl p-6">
+                  <h3 className="text-lg font-semibold text-white mb-4 flex items-center">
+                    <Camera className="h-5 w-5 mr-2" />
+                    Identity Verification
+                  </h3>
+                  {!imageCaptured ? (
+                    <div className="space-y-4">
+                      <Webcam
+                        audio={false}
+                        ref={webcamRef}
+                        screenshotFormat="image/png"
+                        className="w-full rounded-lg border-2 border-blue-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={capture}
+                        className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg transition duration-200 flex items-center justify-center"
+                      >
+                        <Camera className="h-5 w-5 mr-2" />
+                        Capture Image
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="relative">
+                        <img 
+                          src={imageSrc} 
+                          alt="Captured" 
+                          className="w-full rounded-lg border-2 border-blue-600"
+                        />
+                        <div className="absolute inset-0 bg-black bg-opacity-30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                          <span className="text-white text-sm bg-black/50 px-2 py-1 rounded">
+                            Verification Photo
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={retakeImage}
+                        className="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-medium rounded-lg transition duration-200"
+                      >
+                        Retake Photo
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Questions Section */}
+              <div className="lg:w-2/3">
+                <div className="bg-blue-800/50 border border-blue-700 rounded-xl p-6">
+                  <h3 className="text-lg font-semibold text-white mb-6 flex items-center">
+                    Exam Questions
+                  </h3>
+                  
+                  <form onSubmit={handleSubmit}>
+                    {questionsData.slice(currentQuestionIndex, currentQuestionIndex + 2).map((question, index) => (
+                      <div key={question.id} className="mb-6 p-4 bg-blue-900/30 rounded-lg border border-blue-700">
+                        <h3 className="font-bold text-white mb-3">
+                          <span className="text-blue-300 mr-2">{currentQuestionIndex + index + 1}.</span>
+                          {question.text}
+                        </h3>
+                        <div className="space-y-3">
+                          {question.choices.map((choice) => (
+                            <label 
+                              key={choice.id} 
+                              className={`flex items-center p-3 rounded-lg cursor-pointer transition ${selectedAnswers[question.id] === choice.id ? 'bg-blue-700 border-blue-500' : 'bg-blue-900/50 border-blue-800 hover:bg-blue-800/30'}`}
+                            >
+                              <input
+                                type="radio"
+                                name={question.id}
+                                value={choice.id}
+                                checked={selectedAnswers[question.id] === choice.id}
+                                onChange={() => handleAnswerSelect(question.id, choice.id)}
+                                className="h-4 w-4 text-blue-500 border-blue-300 focus:ring-blue-500"
+                              />
+                              <span className="ml-3 text-blue-100">{choice.text}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Navigation Controls */}
+                    <div className="flex justify-between mt-6">
+                      <button
+                        type="button"
+                        onClick={previousQuestions}
+                        disabled={currentQuestionIndex === 0}
+                        className={`px-6 py-2 rounded-lg font-medium ${currentQuestionIndex === 0 ? 'bg-blue-900/50 text-blue-600 cursor-not-allowed' : 'bg-blue-700 hover:bg-blue-600 text-white'}`}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        onClick={nextQuestions}
+                        disabled={currentQuestionIndex + 2 >= questionsData.length}
+                        className={`px-6 py-2 rounded-lg font-medium ${currentQuestionIndex + 2 >= questionsData.length ? 'bg-blue-900/50 text-blue-600 cursor-not-allowed' : 'bg-blue-700 hover:bg-blue-600 text-white'}`}
+                      >
+                        Next
+                      </button>
+                    </div>
+
+                    {/* Submit Button */}
+                    {currentQuestionIndex + 2 >= questionsData.length && (
+                      <button
+                        type="submit"
+                        className={`mt-6 w-full py-3 rounded-lg font-semibold text-white transition ${!imageCaptured ? 'bg-gray-600 cursor-not-allowed' : 'bg-green-600 hover:bg-green-500'}`}
+                        disabled={!imageCaptured}
+                      >
+                        Submit Exam
+                      </button>
+                    )}
+                  </form>
+                </div>
               </div>
             </div>
-
-            {/* Questions Section */}
-            <div className="md:w-1/2 md:pl-4">
-              <h2 className="text-lg font-semibold mb-4 text-black">Questions:</h2>
-              <form onSubmit={handleSubmit}>
-                {questionsData.slice(currentQuestionIndex, currentQuestionIndex + 2).map((question, index) => (
-                  <div key={question.id} className="mb-4 border rounded p-4">
-                    <h3 className="font-bold mb-2 text-black">{currentQuestionIndex + index + 1}. {question.text}</h3>
-                    <div className="flex flex-col">
-                      {question.choices.map((choice) => (
-                        <label key={choice.id} className="flex items-center mb-2">
-                          <input
-                            type="radio"
-                            name={question.id}
-                            value={choice.id}
-                            checked={selectedAnswers[question.id] === choice.id}
-                            onChange={() => handleAnswerSelect(question.id, choice.id)}
-                            className="mr-2"
-                          />
-                          <span className="text-gray-700">{choice.text}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-
-                <div className="flex justify-between mt-4">
-                  <button
-                    type="button"
-                    onClick={previousQuestions}
-                    disabled={currentQuestionIndex === 0}
-                    className={`px-4 py-2 rounded-lg ${
-                      currentQuestionIndex === 0
-                        ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                        : "bg-gray-400 text-white"
-                    }`}
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    onClick={nextQuestions}
-                    disabled={currentQuestionIndex + 2 >= questionsData.length}
-                    className={`px-4 py-2 rounded-lg ${
-                      currentQuestionIndex + 2 >= questionsData.length
-                        ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                        : "bg-green-400 text-white"
-                    }`}
-                  >
-                    Next
-                  </button>
-                </div>
-
-                {currentQuestionIndex + 2 >= questionsData.length && (
-                  <button
-                    type="submit"
-                    className="mt-4 px-4 py-2 bg-red-500 text-white rounded-lg w-full"
-                    disabled={!imageCaptured}
-                  >
-                    Submit Exam
-                  </button>
-                )}
-              </form>
-            </div>
           </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <footer className="bg-blue-900 py-6 px-6 text-white">
+        <div className="max-w-7xl mx-auto text-center">
+          <p className="text-blue-200 text-sm">
+            © {new Date().getFullYear()} National Cyber Security Authority. All rights reserved.
+          </p>
         </div>
-      )}
+      </footer>
     </div>
   );
 }

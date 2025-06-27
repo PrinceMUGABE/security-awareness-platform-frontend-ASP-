@@ -1,24 +1,40 @@
-// eslint-disable-next-line no-unused-vars
-import React from 'react';
+/* eslint-disable no-unused-vars */
+import React, { useState } from 'react';
 import Sidebar from './Sidebar';
-import Header from './Header';
 import { Outlet } from 'react-router-dom';
+import { FaBars } from 'react-icons/fa';
 
 function Layout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarOpen(prev => !prev);
+  };
+
   return (
-    <div className="bg-gray-100 min-h-screen overflow-auto">
-      <div className="flex flex-col md:flex-row">
+    <div className='bg-gray-100 min-h-screen'>
+      <div className='flex'>
         {/* Sidebar */}
-        <div className="fixed md:relative z-10">
-          <Sidebar />
-        </div>
+        <Sidebar isOpen={sidebarOpen} toggleSidebar={toggleSidebar} />
 
-        {/* Main Content Area */}
-        <div className="flex-1 md:ml-56 ml-16 md:overflow-x-auto overflow-auto">
-          <Header />
+        {/* Main Content */}
+        <div 
+          className={`flex-1 transition-all duration-300 overflow-x-auto ${
+            sidebarOpen && window.innerWidth >= 768 ? 'ml-64' : 
+            !sidebarOpen && window.innerWidth >= 768 ? 'ml-20' : 'ml-0'
+          }`}
+        >
+          {/* Mobile Header - Only shown on mobile */}
+          <header className="md:hidden bg-blue-900 text-white p-4 flex justify-between items-center">
+            <button onClick={toggleSidebar} className="p-2">
+              <FaBars className="h-6 w-6" />
+            </button>
+            <div className="text-xl font-bold">NCSA Portal</div>
+            <div className="w-6"></div> {/* Spacer for alignment */}
+          </header>
 
-          {/* Main Section Scrollable */}
-          <main className="p-4">
+          {/* Main Content Section */}
+          <main className='p-4 md:p-6'>
             <Outlet />
           </main>
         </div>
@@ -26,5 +42,6 @@ function Layout() {
     </div>
   );
 }
+
 
 export default Layout;

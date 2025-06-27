@@ -153,9 +153,9 @@ function AdminManageExamResults() {
     // Search query filter
     const searchMatch = 
       !searchQuery || 
-      (result.candidate?.worker?.first_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      result.candidate?.worker?.last_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      result.candidate?.worker.created_by?.phone?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (result.candidate?.learner?.first_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      result.candidate?.learner?.last_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      result.candidate?.learner.created_by?.phone_number?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       result.exam?.training?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       result.exam?.training?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       result.status?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -253,17 +253,7 @@ function AdminManageExamResults() {
               </div>
             </div>
 
-            <div className="bg-white bg-opacity-10 rounded-xl p-6 shadow-lg border border-white border-opacity-20">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-blue-200 text-sm uppercase">Pending</p>
-                  <h3 className="text-3xl font-bold text-white mt-2">{pendingResults}</h3>
-                </div>
-                <div className="p-3 rounded-full bg-yellow-600 bg-opacity-30">
-                  <Clock className="h-6 w-6 text-yellow-300" />
-                </div>
-              </div>
-            </div>
+      
           </div>
 
           {/* Messages */}
@@ -430,7 +420,7 @@ function AdminManageExamResults() {
                       <tr>
                         <th scope="col" className="px-6 py-3">Firstname</th>
                         <th scope="col" className="px-6 py-3">Lastname</th>
-                        <th scope="col" className="px-6 py-3">Phone</th>
+                        <th scope="col" className="px-6 py-3">phone_number</th>
                         <th scope="col" className="px-6 py-3">Training</th>
                         <th scope="col" className="px-6 py-3">Marks</th>
                         <th scope="col" className="px-6 py-3">Status</th>
@@ -442,9 +432,9 @@ function AdminManageExamResults() {
                       {currentResults.length > 0 ? (
                         currentResults.map((result) => (
                           <tr key={result.id} className="bg-white bg-opacity-5 border-b border-white border-opacity-10 hover:bg-white hover:bg-opacity-10 transition-colors">
-                            <td className="px-6 py-4">{result.candidate?.worker?.first_name || "N/A"}</td>
-                            <td className="px-6 py-4">{result.candidate?.worker?.last_name || "N/A"}</td>
-                            <td className="px-6 py-4">{result.candidate?.worker.created_by?.phone || "N/A"}</td>
+                            <td className="px-6 py-4">{result.candidate?.learner?.first_name || "N/A"}</td>
+                            <td className="px-6 py-4">{result.candidate?.learner?.last_name || "N/A"}</td>
+                            <td className="px-6 py-4">{result.candidate?.learner.created_by?.phone_number || "N/A"}</td>
                             <td className="px-6 py-4">{result.exam?.training?.name || "N/A"}</td>
                             <td className="px-6 py-4">{result.exam?.training?.name || "N/A"}</td>
                             <td className="px-6 py-4 font-medium">{result.total_marks}</td>
@@ -467,20 +457,20 @@ function AdminManageExamResults() {
                                 >
                                   <Eye className="h-5 w-5" />
                                 </Link>
-                                <Link 
+                                {/* <Link 
                                   to={`/admin/editresult/${result.id}`} 
                                   className="text-green-300 hover:text-green-100 transition-colors"
                                   title="Edit"
                                 >
                                   <Edit className="h-5 w-5" />
-                                </Link>
-                                <button 
+                                </Link> */}
+                                {/* <button 
                                   onClick={() => handleDelete(result.id)} 
                                   className="text-red-300 hover:text-red-100 transition-colors"
                                   title="Delete"
                                 >
                                   <Trash2 className="h-5 w-5" />
-                                </button>
+                                </button> */}
                               </div>
                             </td>
                           </tr>
