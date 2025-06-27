@@ -14,6 +14,7 @@ import {
 } from 'react-icons/ri';
 import Logo from '../../assets/pictures/Logo.png';
 import NCSALogo from '../../assets/pictures/Logo.png';
+import { BiCommentError } from "react-icons/bi";
 
 function Sidebar({ isOpen, toggleSidebar }) {
   const location = useLocation();
@@ -56,7 +57,8 @@ function Sidebar({ isOpen, toggleSidebar }) {
     { id: 1, name: 'Courses', path: "/learner/training", icon: <RiHome2Fill /> },
     { id: 2, name: 'My Trainings', path: '/learner/trainings', icon: <RiFileList2Line /> },
     { id: 3, name: 'Certificates', path: '/learner/myCertificates', icon: <RiAwardLine /> },
-    { id: 4, name: 'Profile', path: '/learner/profile', icon: <RiUser3Line /> },
+    { id: 4, name: 'Feedbacks', path: '/learner/feedback', icon: <BiCommentError  size={20} /> },
+    { id: 5, name: 'Profile', path: '/learner/profile', icon: <RiUser3Line /> },
   ];
 
   return (

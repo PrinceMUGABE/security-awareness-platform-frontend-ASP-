@@ -9,6 +9,7 @@ import { SiGoogleclassroom } from 'react-icons/si';
 import { PiStudentFill } from 'react-icons/pi';
 import { GiNotebook } from 'react-icons/gi';
 import { LiaUserNurseSolid } from 'react-icons/lia';
+import { BiCommentError } from "react-icons/bi";
 import { 
   RiMenuFoldLine,
   RiMenuUnfoldLine,
@@ -64,7 +65,8 @@ function Sidebar({ isOpen, toggleSidebar }) {
     { id: 6, name: 'Training Candidates', path: '/admin/learner', icon: <PiStudentFill size={20} /> },
     { id: 7, name: 'Exam', path: '/admin/exams', icon: <BiSolidInstitution size={20} /> },
     { id: 8, name: 'Exam Results', path: '/admin/results', icon: <HiMiniClipboardDocument size={20} /> },
-    { id: 9, name: 'Profile', path: '/admin/profile', icon: <HiMiniClipboardDocument size={20} /> },
+    { id: 9, name: 'Feedbacks', path: '/admin/feedback', icon: <BiCommentError  size={20} /> },
+    { id: 10, name: 'Profile', path: '/admin/profile', icon: <HiMiniClipboardDocument size={20} /> },
   ];
 
   return (

@@ -71,6 +71,8 @@ import LearnerTrainings from "./components/pages/chw/Trainings.jsx";
 import Admin_CertificateView from "./components/pages/ceho/Certificate.jsx";
 import AdminProfile from "./components/pages/ceho/AdminProfile.jsx";
 import LearnerProfile from "./components/pages/chw/Profile.jsx";
+import Learner_Manage_Feedbacks from "./components/pages/chw/manageFeedbacks.jsx";
+import Admin_Manage_Feedbacks from "./components/pages/ceho/manage_feedbacks.jsx";
 
 
 
@@ -144,6 +146,7 @@ const App = () => {
             <Route path="/admin/createService/" element={<CreateService />} />
             <Route path="/admin/viewresult/:id" element={<Admin_CertificateView />} />
             <Route path="/admin/profile" element={<AdminProfile />} />
+            <Route path="/admin/feedback" element={<Admin_Manage_Feedbacks />} />
 
           </Route>
 
@@ -168,6 +171,7 @@ const App = () => {
             <Route path="/learner/activities" element={<CommunityHealthWorkManageActivities />} />
             <Route path="/learner/viewCertificate/:id" element={<CommunityHealthWork_CertificateView />} />
             <Route path="/learner/profile" element={<LearnerProfile />} />
+            <Route path="/learner/feedback" element={<Learner_Manage_Feedbacks />} />
 
           </Route>
               {/* End of community health work route*/}
