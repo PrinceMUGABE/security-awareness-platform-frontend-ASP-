@@ -123,7 +123,7 @@ const AdminViewTrainingCandidateDetails = () => {
         {/* Page Title and Back Button */}
         <div className="w-full max-w-7xl mb-8">
           <Link 
-            to="/admin/manageTrainingCandidates" 
+            to="/admin/learner" 
             className="text-blue-200 hover:text-white flex items-center gap-2 transition-colors mb-6"
           >
             <ArrowLeft className="h-5 w-5" />

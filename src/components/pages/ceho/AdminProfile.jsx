@@ -122,7 +122,7 @@ function AdminProfile() {
     };
   
     try {
-      const response = await fetch(`http://127.0.0.1:8000/update/${id}/`, {
+      const response = await fetch(`http://127.0.0.1:8000/update-profile/`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -144,6 +144,7 @@ function AdminProfile() {
         setIsEditing(false);
         fetchUserData();
       } else {
+        console.log('Error updating profile: ', response.data);
         setError('Failed to update profile. Please try again.');
       }
     } catch (error) {

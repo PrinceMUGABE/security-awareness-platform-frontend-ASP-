@@ -65,6 +65,7 @@ function AdminManageExams() {
     setIsLoading(true);
     try {
       const res = await axios.get("http://127.0.0.1:8000/exam/exams/", axiosConfig);
+      console.log("Fetched exams: ", res.data);
       setExamData(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       if (err.response && err.response.status === 401) {
@@ -142,7 +143,7 @@ function AdminManageExams() {
   const filteredData = examData.filter((exam) => {
     const searchableFields = [
       exam.training?.name || "",
-      exam.created_by?.phone || "",
+      exam.created_by?.phone_number || "",
       exam.created_by?.email || "",
       exam.created_at || "",
       exam.total_marks?.toString() || "",
@@ -450,11 +451,11 @@ function AdminManageExams() {
                         <th 
                           scope="col" 
                           className="px-6 py-3 cursor-pointer hover:bg-blue-700"
-                          onClick={() => handleSort('created_by.phone')}
+                          onClick={() => handleSort('created_by.phone_number')}
                         >
                           <div className="flex items-center">
                             Created by
-                            {sortConfig.key === 'created_by.phone' && (
+                            {sortConfig.key === 'created_by?.phone_number' && (
                               <span className="ml-2">
                                 {sortConfig.direction === 'ascending' ? '↑' : '↓'}
                               </span>
@@ -487,7 +488,7 @@ function AdminManageExams() {
                             className="bg-white bg-opacity-5 border-b border-white border-opacity-10 hover:bg-white hover:bg-opacity-10 transition-colors"
                           >
                             <td className="px-6 py-4 font-medium text-white">{exam.training?.name || "N/A"}</td>
-                            <td className="px-6 py-4 text-blue-200">{exam.created_by?.phone || "N/A"}</td>
+                            <td className="px-6 py-4 text-blue-200">{exam.created_by?.phone_number || "N/A"}</td>
                             <td className="px-6 py-4">
                               {exam.created_at ? formatDate(exam.created_at) : "N/A"}
                             </td>
@@ -540,7 +541,7 @@ function AdminManageExams() {
                         <div className="p-4">
                           <div className="flex items-center mb-3">
                             <User className="h-4 w-4 text-blue-300 mr-2" />
-                            <span className="text-blue-200">{exam.created_by?.phone || "Unknown"}</span>
+                            <span className="text-blue-200">{exam.created_by?.phone_number || "Unknown"}</span>
                           </div>
                           <div className="flex items-center mb-4">
                             <Calendar className="h-4 w-4 text-blue-300 mr-2" />

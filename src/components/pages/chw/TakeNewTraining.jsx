@@ -8,6 +8,7 @@ import Webcam from "react-webcam";
 
 const CommunityHealthWork_ApplyNewTraining = () => {
   const token = localStorage.getItem("token");
+  console.log("Retrieved user token: ", token);
   const [data, setData] = useState({
     user: "",
   });

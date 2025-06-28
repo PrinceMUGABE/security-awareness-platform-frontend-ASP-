@@ -14,7 +14,7 @@ const Register = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    christianRole: 'christian',
+    christianRole: 'learner',
   });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
