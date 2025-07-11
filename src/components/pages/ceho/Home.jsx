@@ -1,3 +1,4 @@
+
 /* eslint-disable no-unused-vars */
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
@@ -348,19 +349,78 @@ function AdminHome() {
     return days;
   };
 
+  // Updated chart options with better visibility
   const chartOptions = {
     responsive: true,
+    maintainAspectRatio: false,
     plugins: {
       legend: {
         position: 'top',
+        labels: {
+          color: 'white', // Make legend text white
+          font: {
+            size: 12
+          }
+        }
       },
+      tooltip: {
+        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        titleColor: 'white',
+        bodyColor: 'white',
+        borderColor: 'rgba(255, 255, 255, 0.2)',
+        borderWidth: 1
+      }
     },
     scales: {
+      x: {
+        ticks: {
+          color: 'white', // Make x-axis labels white
+          font: {
+            size: 11
+          }
+        },
+        grid: {
+          color: 'rgba(255, 255, 255, 0.1)', // Light grid lines
+          borderColor: 'rgba(255, 255, 255, 0.2)'
+        }
+      },
       y: {
         beginAtZero: true,
         ticks: {
-          precision: 0
+          color: 'white', // Make y-axis labels white
+          precision: 0,
+          font: {
+            size: 11
+          }
+        },
+        grid: {
+          color: 'rgba(255, 255, 255, 0.1)', // Light grid lines
+          borderColor: 'rgba(255, 255, 255, 0.2)'
         }
+      }
+    }
+  };
+
+  // Options for pie and doughnut charts (no scales)
+  const pieChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'top',
+        labels: {
+          color: 'white', // Make legend text white
+          font: {
+            size: 12
+          }
+        }
+      },
+      tooltip: {
+        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        titleColor: 'white',
+        bodyColor: 'white',
+        borderColor: 'rgba(255, 255, 255, 0.2)',
+        borderWidth: 1
       }
     }
   };
@@ -490,17 +550,18 @@ function AdminHome() {
               <User className="h-5 w-5" />
               User Growth
             </h2>
-            {usersChartData ? (
-              <Line 
-                data={usersChartData} 
-                options={chartOptions} 
-                height={300}
-              />
-            ) : (
-              <div className="h-64 flex items-center justify-center text-blue-200">
-                Loading user data...
-              </div>
-            )}
+            <div className="h-80">
+              {usersChartData ? (
+                <Line 
+                  data={usersChartData} 
+                  options={chartOptions} 
+                />
+              ) : (
+                <div className="h-full flex items-center justify-center text-blue-200">
+                  Loading user data...
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Trainings Growth */}
@@ -509,17 +570,18 @@ function AdminHome() {
               <BookOpen className="h-5 w-5" />
               Training Growth
             </h2>
-            {trainingsChartData ? (
-              <Line 
-                data={trainingsChartData} 
-                options={chartOptions} 
-                height={300}
-              />
-            ) : (
-              <div className="h-64 flex items-center justify-center text-blue-200">
-                Loading training data...
-              </div>
-            )}
+            <div className="h-80">
+              {trainingsChartData ? (
+                <Line 
+                  data={trainingsChartData} 
+                  options={chartOptions} 
+                />
+              ) : (
+                <div className="h-full flex items-center justify-center text-blue-200">
+                  Loading training data...
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Exam Results */}
@@ -528,17 +590,18 @@ function AdminHome() {
               <FileText className="h-5 w-5" />
               Exam Results
             </h2>
-            {resultsChartData ? (
-              <Doughnut 
-                data={resultsChartData} 
-                options={chartOptions} 
-                height={300}
-              />
-            ) : (
-              <div className="h-64 flex items-center justify-center text-blue-200">
-                Loading results data...
-              </div>
-            )}
+            <div className="h-80">
+              {resultsChartData ? (
+                <Doughnut 
+                  data={resultsChartData} 
+                  options={pieChartOptions} 
+                />
+              ) : (
+                <div className="h-full flex items-center justify-center text-blue-200">
+                  Loading results data...
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Progress Completion */}
@@ -547,17 +610,18 @@ function AdminHome() {
               <BarChart2 className="h-5 w-5" />
               Progress Completion
             </h2>
-            {progressChartData ? (
-              <Pie 
-                data={progressChartData} 
-                options={chartOptions} 
-                height={300}
-              />
-            ) : (
-              <div className="h-64 flex items-center justify-center text-blue-200">
-                Loading progress data...
-              </div>
-            )}
+            <div className="h-80">
+              {progressChartData ? (
+                <Pie 
+                  data={progressChartData} 
+                  options={pieChartOptions} 
+                />
+              ) : (
+                <div className="h-full flex items-center justify-center text-blue-200">
+                  Loading progress data...
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Progress Distribution */}
@@ -566,27 +630,18 @@ function AdminHome() {
               <Activity className="h-5 w-5" />
               Progress Distribution
             </h2>
-            {progressDistributionData ? (
-              <Bar 
-                data={progressDistributionData} 
-                options={{
-                  ...chartOptions,
-                  scales: {
-                    y: {
-                      beginAtZero: true,
-                      ticks: {
-                        precision: 0
-                      }
-                    }
-                  }
-                }} 
-                height={300}
-              />
-            ) : (
-              <div className="h-64 flex items-center justify-center text-blue-200">
-                Loading progress distribution...
-              </div>
-            )}
+            <div className="h-80">
+              {progressDistributionData ? (
+                <Bar 
+                  data={progressDistributionData} 
+                  options={chartOptions} 
+                />
+              ) : (
+                <div className="h-full flex items-center justify-center text-blue-200">
+                  Loading progress distribution...
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Top Trainings */}
@@ -595,17 +650,18 @@ function AdminHome() {
               <Award className="h-5 w-5" />
               Most Popular Trainings
             </h2>
-            {topTrainingsData ? (
-              <Bar 
-                data={topTrainingsData} 
-                options={chartOptions} 
-                height={300}
-              />
-            ) : (
-              <div className="h-64 flex items-center justify-center text-blue-200">
-                Loading training popularity data...
-              </div>
-            )}
+            <div className="h-80">
+              {topTrainingsData ? (
+                <Bar 
+                  data={topTrainingsData} 
+                  options={chartOptions} 
+                />
+              ) : (
+                <div className="h-full flex items-center justify-center text-blue-200">
+                  Loading training popularity data...
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Candidate Activity */}
@@ -614,17 +670,18 @@ function AdminHome() {
               <Calendar className="h-5 w-5" />
               Recent Candidate Activity
             </h2>
-            {candidateActivityData ? (
-              <Bar 
-                data={candidateActivityData} 
-                options={chartOptions} 
-                height={300}
-              />
-            ) : (
-              <div className="h-64 flex items-center justify-center text-blue-200">
-                Loading activity data...
-              </div>
-            )}
+            <div className="h-80">
+              {candidateActivityData ? (
+                <Bar 
+                  data={candidateActivityData} 
+                  options={chartOptions} 
+                />
+              ) : (
+                <div className="h-full flex items-center justify-center text-blue-200">
+                  Loading activity data...
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

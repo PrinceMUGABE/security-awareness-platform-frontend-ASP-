@@ -422,9 +422,9 @@ function AdminManageExamResults() {
                         <th scope="col" className="px-6 py-3">Lastname</th>
                         <th scope="col" className="px-6 py-3">phone_number</th>
                         <th scope="col" className="px-6 py-3">Training</th>
-                        <th scope="col" className="px-6 py-3">Marks</th>
+                        {/* <th scope="col" className="px-6 py-3">Marks</th> */}
                         <th scope="col" className="px-6 py-3">Status</th>
-                        <th scope="col" className="px-6 py-3">Date</th>
+                        <th scope="col" className="px-6 py-3">Completed Date</th>
                         <th scope="col" className="px-6 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -436,8 +436,8 @@ function AdminManageExamResults() {
                             <td className="px-6 py-4">{result.candidate?.learner?.last_name || "N/A"}</td>
                             <td className="px-6 py-4">{result.candidate?.learner.created_by?.phone_number || "N/A"}</td>
                             <td className="px-6 py-4">{result.exam?.training?.name || "N/A"}</td>
-                            <td className="px-6 py-4">{result.exam?.training?.name || "N/A"}</td>
-                            <td className="px-6 py-4 font-medium">{result.total_marks}</td>
+                            {/* <td className="px-6 py-4">{result.exam?.training?.name || "N/A"}</td> */}
+                            {/* <td className="px-6 py-4 font-medium">{result.total_marks}</td> */}
                             <td className="px-6 py-4">
                               <span className={`px-3 py-1 rounded-full text-xs font-medium ${
                                 result.status === "succeed" ? "bg-green-600 bg-opacity-30 text-green-300" : 

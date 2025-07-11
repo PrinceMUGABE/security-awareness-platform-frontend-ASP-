@@ -191,52 +191,50 @@ const CommunityHealthWork_ViewTrainingDetails = () => {
     }
   }, [data, navigate]);
 
-  const renderMaterial = useCallback((material) => {
-    const fileExtension = material.file.split(".").pop().toLowerCase();
-    const materialFileUrl = `http://127.0.0.1:8000${material.file}`;
+const renderMaterial = useCallback((material) => {
+  const fileExtension = material.file.split(".").pop().toLowerCase();
+  const materialFileUrl = `http://127.0.0.1:8000${material.file}`;
 
-    if (fileExtension === "pdf") {
-      return (
-        <div className="bg-blue-900/10 border border-blue-900/20 rounded-lg p-4 hover:bg-blue-900/20 transition-colors">
-          <a
-            href={materialFileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-100 hover:text-white flex items-center gap-2"
-          >
-            <BookOpen className="h-5 w-5" />
-            <span>Open PDF: {material.file.split("/").pop()}</span>
-          </a>
-        </div>
-      );
-    } else if (["mp4", "webm", "ogg"].includes(fileExtension)) {
-      return (
-        <div className="bg-blue-900/10 rounded-lg overflow-hidden border border-blue-900/20">
-          <video 
-            src={materialFileUrl} 
-            controls 
-            className="w-full"
-          >
-            Your browser does not support the video tag.
-          </video>
-        </div>
-      );
-    } else {
-      return (
-        <div className="bg-blue-900/10 border border-blue-900/20 rounded-lg p-4 hover:bg-blue-900/20 transition-colors">
-          <a
-            href={materialFileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-100 hover:text-white flex items-center gap-2"
-          >
-            <BookOpen className="h-5 w-5" />
-            <span>Download: {material.file.split("/").pop()}</span>
-          </a>
-        </div>
-      );
-    }
-  }, []);
+  if (fileExtension === "pdf") {
+    return (
+      <div className="bg-blue-900/10 border border-blue-900/20 rounded-lg p-4 hover:bg-blue-900/20 transition-colors">
+        <a
+          href={materialFileUrl}
+          rel="noopener noreferrer"
+          className="text-blue-100 hover:text-white flex items-center gap-2"
+        >
+          <BookOpen className="h-5 w-5" />
+          <span>Open PDF: {material.file.split("/").pop()}</span>
+        </a>
+      </div>
+    );
+  } else if (["mp4", "webm", "ogg"].includes(fileExtension)) {
+    return (
+      <div className="bg-blue-900/10 rounded-lg overflow-hidden border border-blue-900/20">
+        <video 
+          src={materialFileUrl} 
+          controls 
+          className="w-full"
+        >
+          Your browser does not support the video tag.
+        </video>
+      </div>
+    );
+  } else {
+    return (
+      <div className="bg-blue-900/10 border border-blue-900/20 rounded-lg p-4 hover:bg-blue-900/20 transition-colors">
+        <a
+          href={materialFileUrl}
+          rel="noopener noreferrer"
+          className="text-blue-100 hover:text-white flex items-center gap-2"
+        >
+          <BookOpen className="h-5 w-5" />
+          <span>Download: {material.file.split("/").pop()}</span>
+        </a>
+      </div>
+    );
+  }
+}, []);
 
   const currentModule = useMemo(
     () => data?.training?.modules?.[currentModulePage],
@@ -347,7 +345,7 @@ const CommunityHealthWork_ViewTrainingDetails = () => {
               {/* Materials Section */}
               {currentModule.materials?.length > 0 && (
                 <div className="mb-8">
-                  <h4 className="text-blue-100 font-medium mb-4 text-center">Learning Materials</h4>
+                  <h4 className="text-blue-100 font-medium mb-4 text-center">Materials</h4>
                   <div className="space-y-3">
                     {currentModule.materials.map((material, index) => (
                       <div key={index}>{renderMaterial(material)}</div>
