@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable no-unused-vars */
 import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
@@ -29,15 +30,27 @@ function Sidebar({ isOpen, toggleSidebar }) {
     }
   }, []);
 
+  const Sidebar_Links = [
+    // { id: 1, name: 'Dashboard', path: "/learner/dashboard", icon: <RiDashboardLine /> },
+    { id: 1, name: 'Courses', path: "/learner/training", icon: <RiHome2Fill /> },
+    { id: 2, name: 'My Trainings', path: '/learner/trainings', icon: <RiFileList2Line /> },
+    { id: 3, name: 'Certificates', path: '/learner/myCertificates', icon: <RiAwardLine /> },
+    { id: 4, name: 'Feedbacks', path: '/learner/feedback', icon: <BiCommentError size={20} /> },
+    { id: 5, name: 'Profile', path: '/learner/profile', icon: <RiUser3Line /> },
+  ];
+
   // Update active link based on current route
   useEffect(() => {
-    const path = location.pathname;
-   
-    if (path.includes('training')) setActiveLink(0);
-    else if (path.includes('trainings')) setActiveLink(1);
-    else if (path.includes('myCertificates')) setActiveLink(2);
-    else if (path.includes('profile')) setActiveLink(3);
-  }, [location]);
+    const currentPath = location.pathname;
+    
+    // Find the index of the link that matches the current path
+    const linkIndex = Sidebar_Links.findIndex(link => {
+      // Check if current path starts with the link path
+      return currentPath.startsWith(link.path);
+    });
+    
+    setActiveLink(linkIndex !== -1 ? linkIndex : null);
+  }, [location.pathname, Sidebar_Links]);
 
   const handleLogout = () => {
     localStorage.removeItem('userData');
@@ -51,15 +64,6 @@ function Sidebar({ isOpen, toggleSidebar }) {
       toggleSidebar();
     }
   };
-
-  const Sidebar_Links = [
-    // { id: 1, name: 'Dashboard', path: "/learner/dashboard", icon: <RiDashboardLine /> },
-    { id: 1, name: 'Courses', path: "/learner/training", icon: <RiHome2Fill /> },
-    { id: 2, name: 'My Trainings', path: '/learner/trainings', icon: <RiFileList2Line /> },
-    { id: 3, name: 'Certificates', path: '/learner/myCertificates', icon: <RiAwardLine /> },
-    { id: 4, name: 'Feedbacks', path: '/learner/feedback', icon: <BiCommentError  size={20} /> },
-    { id: 5, name: 'Profile', path: '/learner/profile', icon: <RiUser3Line /> },
-  ];
 
   return (
     <>
@@ -75,7 +79,7 @@ function Sidebar({ isOpen, toggleSidebar }) {
       <div 
         className={`fixed left-0 top-0 z-30 h-screen pt-4 bg-gradient-to-b from-blue-900 to-blue-950 shadow-xl transition-all duration-300 ease-in-out
         ${isOpen ? 'w-64 translate-x-0' : 
-          window.innerWidth < 768 ? '-translate-x-full' : 'w-20 translate-x-0'}`}
+          typeof window !== 'undefined' && window.innerWidth < 768 ? '-translate-x-full' : 'w-20 translate-x-0'}`}
       >
         {/* Sidebar Content */}
         <div className="h-full flex flex-col overflow-hidden">
@@ -120,7 +124,7 @@ function Sidebar({ isOpen, toggleSidebar }) {
                     onClick={handleNavigationClick}
                     className={`flex items-center p-3 rounded-lg transition-colors
                       ${activeLink === index 
-                        ? 'bg-blue-700 text-white' 
+                        ? 'bg-blue-700 text-white border-r-4 border-blue-300' 
                         : 'text-blue-200 hover:bg-blue-800 hover:text-white'
                       }
                       ${isOpen ? 'justify-start space-x-4' : 'flex-col justify-center'}`}

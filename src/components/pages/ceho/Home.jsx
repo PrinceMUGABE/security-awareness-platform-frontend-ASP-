@@ -1,4 +1,4 @@
-
+/* eslint-disable react/prop-types */
 /* eslint-disable no-unused-vars */
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
@@ -29,7 +29,8 @@ import {
   ChevronDown,
   Activity,
   Calendar,
-  FileText
+  FileText,
+  Info
 } from 'lucide-react';
 import NCSALogo from "../../../assets/pictures/Logo.png";
 
@@ -67,6 +68,17 @@ function AdminHome() {
   // Top Performers
   const [topPerformers, setTopPerformers] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
+
+  // Chart descriptions
+  const chartDescriptions = {
+    userGrowth: "This line chart shows the month-by-month growth of user registrations on the platform. It helps track user adoption trends and identify growth patterns over time.",
+    trainingGrowth: "This chart displays the creation of new training programs by month, helping administrators monitor the expansion of educational content and identify peak periods for training development.",
+    examResults: "This doughnut chart provides a visual breakdown of exam performance, showing the ratio of passed versus failed attempts. It's crucial for assessing overall training effectiveness.",
+    progressCompletion: "This pie chart shows the distribution of learners based on their progress status - those who have completed their training versus those still in progress.",
+    progressDistribution: "This bar chart categorizes learners by their completion percentage ranges, providing insight into where most learners are in their learning journey and identifying potential bottlenecks.",
+    popularTrainings: "This chart ranks training programs by enrollment numbers, helping identify the most in-demand courses and guide resource allocation decisions.",
+    candidateActivity: "This chart shows daily new candidate registrations over the past week, helping track recent platform engagement and identify activity patterns."
+  };
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -357,7 +369,7 @@ function AdminHome() {
       legend: {
         position: 'top',
         labels: {
-          color: 'white', // Make legend text white
+          color: 'white',
           font: {
             size: 12
           }
@@ -374,27 +386,27 @@ function AdminHome() {
     scales: {
       x: {
         ticks: {
-          color: 'white', // Make x-axis labels white
+          color: 'white',
           font: {
             size: 11
           }
         },
         grid: {
-          color: 'rgba(255, 255, 255, 0.1)', // Light grid lines
+          color: 'rgba(255, 255, 255, 0.1)',
           borderColor: 'rgba(255, 255, 255, 0.2)'
         }
       },
       y: {
         beginAtZero: true,
         ticks: {
-          color: 'white', // Make y-axis labels white
+          color: 'white',
           precision: 0,
           font: {
             size: 11
           }
         },
         grid: {
-          color: 'rgba(255, 255, 255, 0.1)', // Light grid lines
+          color: 'rgba(255, 255, 255, 0.1)',
           borderColor: 'rgba(255, 255, 255, 0.2)'
         }
       }
@@ -409,7 +421,7 @@ function AdminHome() {
       legend: {
         position: 'top',
         labels: {
-          color: 'white', // Make legend text white
+          color: 'white',
           font: {
             size: 12
           }
@@ -424,6 +436,16 @@ function AdminHome() {
       }
     }
   };
+
+  // Component for chart description
+  const ChartDescription = ({ description }) => (
+    <div className="mb-4 p-3 bg-blue-800 bg-opacity-30 rounded-lg border border-blue-600 border-opacity-30">
+      <div className="flex items-start gap-2">
+        <Info className="h-4 w-4 text-blue-300 mt-0.5 flex-shrink-0" />
+        <p className="text-blue-100 text-sm leading-relaxed">{description}</p>
+      </div>
+    </div>
+  );
 
   if (loading) {
     return (
@@ -550,6 +572,7 @@ function AdminHome() {
               <User className="h-5 w-5" />
               User Growth
             </h2>
+            <ChartDescription description={chartDescriptions.userGrowth} />
             <div className="h-80">
               {usersChartData ? (
                 <Line 
@@ -570,6 +593,7 @@ function AdminHome() {
               <BookOpen className="h-5 w-5" />
               Training Growth
             </h2>
+            <ChartDescription description={chartDescriptions.trainingGrowth} />
             <div className="h-80">
               {trainingsChartData ? (
                 <Line 
@@ -590,6 +614,7 @@ function AdminHome() {
               <FileText className="h-5 w-5" />
               Exam Results
             </h2>
+            <ChartDescription description={chartDescriptions.examResults} />
             <div className="h-80">
               {resultsChartData ? (
                 <Doughnut 
@@ -610,6 +635,7 @@ function AdminHome() {
               <BarChart2 className="h-5 w-5" />
               Progress Completion
             </h2>
+            <ChartDescription description={chartDescriptions.progressCompletion} />
             <div className="h-80">
               {progressChartData ? (
                 <Pie 
@@ -630,6 +656,7 @@ function AdminHome() {
               <Activity className="h-5 w-5" />
               Progress Distribution
             </h2>
+            <ChartDescription description={chartDescriptions.progressDistribution} />
             <div className="h-80">
               {progressDistributionData ? (
                 <Bar 
@@ -650,6 +677,7 @@ function AdminHome() {
               <Award className="h-5 w-5" />
               Most Popular Trainings
             </h2>
+            <ChartDescription description={chartDescriptions.popularTrainings} />
             <div className="h-80">
               {topTrainingsData ? (
                 <Bar 
@@ -670,6 +698,7 @@ function AdminHome() {
               <Calendar className="h-5 w-5" />
               Recent Candidate Activity
             </h2>
+            <ChartDescription description={chartDescriptions.candidateActivity} />
             <div className="h-80">
               {candidateActivityData ? (
                 <Bar 

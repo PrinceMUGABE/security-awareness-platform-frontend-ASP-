@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable react/prop-types */
 /* eslint-disable no-unused-vars */
 import React, { useState, useEffect } from 'react';
@@ -15,11 +16,11 @@ import {
   RiMenuUnfoldLine,
   RiLogoutBoxRLine
 } from 'react-icons/ri';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Logo from '../../assets/pictures/Logo.png';
 
 function Sidebar({ isOpen, toggleSidebar }) {
-  // const location = useLocation();
+  const location = useLocation(); // Import and use useLocation
   const [activeLink, setActiveLink] = useState(null);
   const [userData, setUserData] = useState(null);
 
@@ -30,19 +31,37 @@ function Sidebar({ isOpen, toggleSidebar }) {
     }
   }, []);
 
+  const Sidebar_Links = [
+    { id: 1, name: 'Dashboard', path: '/admin', icon: <MdDashboard size={20} /> },
+    { id: 2, name: 'Users', path: '/admin/users', icon: <FaUsers size={20} /> },
+    { id: 4, name: 'Training', path: '/admin/training', icon: <GiNotebook size={20} /> },
+    { id: 5, name: 'Learners', path: '/admin/worker', icon: <LiaUserNurseSolid size={20} /> },
+    { id: 6, name: 'Training Candidates', path: '/admin/learner', icon: <PiStudentFill size={20} /> },
+    { id: 7, name: 'Exam', path: '/admin/exams', icon: <BiSolidInstitution size={20} /> },
+    { id: 8, name: 'Exam Results', path: '/admin/results', icon: <HiMiniClipboardDocument size={20} /> },
+    { id: 9, name: 'Feedbacks', path: '/admin/feedback', icon: <BiCommentError size={20} /> },
+    { id: 10, name: 'Profile', path: '/admin/profile', icon: <HiMiniClipboardDocument size={20} /> },
+  ];
+
   // Update active link based on current route
   useEffect(() => {
-    const path = location.pathname;
-    if (path.includes('dashboard')) setActiveLink(0);
-    else if (path.includes('users')) setActiveLink(1);
-    else if (path.includes('services')) setActiveLink(2);
-    else if (path.includes('training')) setActiveLink(3);
-    else if (path.includes('worker')) setActiveLink(4);
-    else if (path.includes('learner')) setActiveLink(5);
-    else if (path.includes('exams')) setActiveLink(6);
-    else if (path.includes('results')) setActiveLink(7);
-    else if (path.includes('reports')) setActiveLink(8);
-  }, [location]);
+    const currentPath = location.pathname;
+    
+    // Find the index of the link that matches the current path
+    const linkIndex = Sidebar_Links.findIndex(link => {
+      // Exact match for dashboard
+      if (link.path === '/admin' && currentPath === '/admin') {
+        return true;
+      }
+      // For other paths, check if current path starts with the link path
+      if (link.path !== '/admin' && currentPath.startsWith(link.path)) {
+        return true;
+      }
+      return false;
+    });
+    
+    setActiveLink(linkIndex !== -1 ? linkIndex : null);
+  }, [location.pathname, Sidebar_Links]);
 
   const handleNavigationClick = () => {
     // Close sidebar on mobile after clicking a link
@@ -56,18 +75,6 @@ function Sidebar({ isOpen, toggleSidebar }) {
     localStorage.removeItem('token');
     window.location.href = '/login';
   };
-
-  const Sidebar_Links = [
-    { id: 1, name: 'Dashboard', path: '/admin', icon: <MdDashboard size={20} /> },
-    { id: 2, name: 'Users', path: '/admin/users', icon: <FaUsers size={20} /> },
-    { id: 4, name: 'Training', path: '/admin/training', icon: <GiNotebook size={20} /> },
-    { id: 5, name: 'Learners', path: '/admin/worker', icon: <LiaUserNurseSolid size={20} /> },
-    { id: 6, name: 'Training Candidates', path: '/admin/learner', icon: <PiStudentFill size={20} /> },
-    { id: 7, name: 'Exam', path: '/admin/exams', icon: <BiSolidInstitution size={20} /> },
-    { id: 8, name: 'Exam Results', path: '/admin/results', icon: <HiMiniClipboardDocument size={20} /> },
-    { id: 9, name: 'Feedbacks', path: '/admin/feedback', icon: <BiCommentError  size={20} /> },
-    { id: 10, name: 'Profile', path: '/admin/profile', icon: <HiMiniClipboardDocument size={20} /> },
-  ];
 
   return (
     <>
@@ -83,7 +90,7 @@ function Sidebar({ isOpen, toggleSidebar }) {
       <div 
         className={`fixed left-0 top-0 z-30 h-screen pt-4 bg-white shadow-xl transition-all duration-300 ease-in-out
         ${isOpen ? 'w-64 translate-x-0' : 
-          window.innerWidth < 768 ? '-translate-x-full' : 'w-20 translate-x-0'}`}
+          typeof window !== 'undefined' && window.innerWidth < 768 ? '-translate-x-full' : 'w-20 translate-x-0'}`}
       >
         {/* Sidebar Content */}
         <div className="h-full flex flex-col overflow-hidden">
@@ -111,7 +118,7 @@ function Sidebar({ isOpen, toggleSidebar }) {
                     onClick={handleNavigationClick}
                     className={`flex items-center p-3 rounded-lg transition-colors
                       ${activeLink === index 
-                        ? 'bg-indigo-100 text-indigo-500' 
+                        ? 'bg-indigo-100 text-indigo-500 border-r-4 border-indigo-500' 
                         : 'text-gray-600 hover:bg-gray-100 hover:text-indigo-500'
                       }
                       ${isOpen ? 'justify-start space-x-4' : 'flex-col justify-center'}`}
