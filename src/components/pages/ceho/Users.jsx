@@ -192,18 +192,212 @@ function Users() {
     }
   };
 
-  const handleDownload = {
-    PDF: () => {
-      const doc = new jsPDF();
-      doc.autoTable({ html: '#user-table' });
-      doc.save('users.pdf');
-    },
-    Excel: () => {
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(filteredSortedData), "Users");
-      XLSX.writeFile(workbook, "users.xlsx");
+// Helper function to convert image to base64
+const getImageBase64 = (imageSrc) => {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.src = imageSrc;
+  });
+};
+
+// Enhanced download functions with professional formatting and analysis
+const handleDownload = {
+  PDF: async () => {
+    const doc = new jsPDF();
+    
+    // Add logo
+    try {
+      const logoBase64 = await getImageBase64(logo);
+      doc.addImage(logoBase64, 'PNG', 15, 15, 25, 25);
+    } catch (error) {
+      console.log('Logo could not be loaded:', error);
+      // Continue without logo
     }
-  };
+    
+    // Header with NCSA branding
+    doc.setFillColor(0, 51, 102); // NCSA primary color
+    doc.rect(0, 0, 210, 50, 'F');
+    
+    // Title
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(20);
+    doc.setFont(undefined, 'bold');
+    doc.text('NATIONAL CYBER SECURITY AUTHORITY', 50, 25);
+    doc.setFontSize(16);
+    doc.text('User Management Report', 50, 35);
+    
+    // Report metadata
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'normal');
+    const currentDate = new Date().toLocaleDateString();
+    const currentTime = new Date().toLocaleTimeString();
+    doc.text(`Generated on: ${currentDate} at ${currentTime}`, 15, 60);
+    doc.text(`Total Records: ${filteredSortedData.length}`, 15, 67);
+    doc.text(`Filter Applied: ${searchQuery ? `Search: "${searchQuery}"` : 'None'}`, 15, 74);
+    
+    // Executive Summary
+    doc.setFontSize(14);
+    doc.setFont(undefined, 'bold');
+    doc.text('EXECUTIVE SUMMARY', 15, 90);
+    
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'normal');
+    const summaryY = 100;
+    doc.text(`• Total Users: ${summaryMetrics.total}`, 15, summaryY);
+    doc.text(`• Administrators: ${summaryMetrics.admins} (${summaryMetrics.total > 0 ? Math.round((summaryMetrics.admins / summaryMetrics.total) * 100) : 0}%)`, 15, summaryY + 7);
+    doc.text(`• Learners: ${summaryMetrics.learners} (${summaryMetrics.total > 0 ? Math.round((summaryMetrics.learners / summaryMetrics.total) * 100) : 0}%)`, 15, summaryY + 14);
+    doc.text(`• New Users (Last 30 Days): ${summaryMetrics.newUsersLast30Days}`, 15, summaryY + 21);
+    
+    // Filtered data analysis
+    if (filteredSortedData.length !== userData.length) {
+      doc.text('FILTERED RESULTS ANALYSIS', 15, summaryY + 35);
+      doc.setFontSize(9);
+      const filteredAdmins = filteredSortedData.filter(user => user.role === 'admin').length;
+      const filteredLearners = filteredSortedData.filter(user => user.role === 'learner').length;
+      doc.text(`• Filtered Total: ${filteredSortedData.length} users`, 15, summaryY + 45);
+      doc.text(`• Filtered Administrators: ${filteredAdmins}`, 15, summaryY + 52);
+      doc.text(`• Filtered Learners: ${filteredLearners}`, 15, summaryY + 59);
+    }
+    
+    // Table headers and data preparation
+    const tableHeaders = ['#', 'Phone Number', 'Email', 'Role', 'Created Date'];
+    const tableData = filteredSortedData.map((user, index) => [
+      index + 1,
+      user.phone_number || 'N/A',
+      user.email || 'N/A',
+      user.role === 'admin' ? 'Administrator' : 'Learner',
+      new Date(user.created_at).toLocaleDateString()
+    ]);
+    
+    // Add table
+    doc.autoTable({
+      head: [tableHeaders],
+      body: tableData,
+      startY: filteredSortedData.length !== userData.length ? summaryY + 70 : summaryY + 35,
+      theme: 'striped',
+      headStyles: { 
+        fillColor: [0, 51, 102], // NCSA primary color
+        textColor: [255, 255, 255],
+        fontSize: 10,
+        fontStyle: 'bold'
+      },
+      bodyStyles: { fontSize: 9 },
+      alternateRowStyles: { fillColor: [230, 240, 250] }, // NCSA light color
+      margin: { left: 15, right: 15 },
+    });
+    
+    // Footer
+    const finalY = doc.lastAutoTable.finalY || summaryY + 100;
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text('This report is confidential and intended for authorized personnel only.', 15, finalY + 20);
+    doc.text('National Cyber Security Authority - Telecom House, 5th Floor, Kacyiru, Kigali', 15, finalY + 27);
+    doc.text('Contact: info@ncsa.gov.rw | Generated by NCSA User Management System', 15, finalY + 34);
+    
+    // Page numbers
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(8);
+      doc.setTextColor(100, 100, 100);
+      doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width - 30, doc.internal.pageSize.height - 10);
+    }
+    
+    doc.save(`NCSA_User_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+  },
+  
+  Excel: () => {
+    // Create workbook with multiple sheets
+    const workbook = XLSX.utils.book_new();
+    
+    // Main data sheet
+    const mainData = filteredSortedData.map((user, index) => ({
+      'Serial Number': index + 1,
+      'Phone Number': user.phone_number || 'N/A',
+      'Email Address': user.email || 'N/A',
+      'User Role': user.role === 'admin' ? 'Administrator' : 'Learner',
+      'Account Created': new Date(user.created_at).toLocaleDateString(),
+      'Created Time': new Date(user.created_at).toLocaleTimeString(),
+      'Days Since Creation': Math.floor((new Date() - new Date(user.created_at)) / (1000 * 60 * 60 * 24))
+    }));
+    
+    const mainSheet = XLSX.utils.json_to_sheet(mainData);
+    XLSX.utils.book_append_sheet(workbook, mainSheet, "User Data");
+    
+    // Summary sheet
+    const summaryData = [
+      { 'Metric': 'Report Generated', 'Value': new Date().toLocaleString() },
+      { 'Metric': 'Total Users in System', 'Value': userData.length },
+      { 'Metric': 'Filtered Results', 'Value': filteredSortedData.length },
+      { 'Metric': 'Total Administrators', 'Value': summaryMetrics.admins },
+      { 'Metric': 'Total Learners', 'Value': summaryMetrics.learners },
+      { 'Metric': 'New Users (30 days)', 'Value': summaryMetrics.newUsersLast30Days },
+      { 'Metric': 'Admin Percentage', 'Value': `${summaryMetrics.total > 0 ? Math.round((summaryMetrics.admins / summaryMetrics.total) * 100) : 0}%` },
+      { 'Metric': 'Learner Percentage', 'Value': `${summaryMetrics.total > 0 ? Math.round((summaryMetrics.learners / summaryMetrics.total) * 100) : 0}%` },
+      { 'Metric': 'Search Filter Applied', 'Value': searchQuery || 'None' },
+      { 'Metric': 'Role Filter Applied', 'Value': filters.role || 'All Roles' },
+    ];
+    
+    const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(workbook, summarySheet, "Report Summary");
+    
+    // Analytics sheet
+    const roleAnalytics = [
+      { 'Role': 'Administrator', 'Count': summaryMetrics.admins, 'Percentage': `${summaryMetrics.total > 0 ? Math.round((summaryMetrics.admins / summaryMetrics.total) * 100) : 0}%` },
+      { 'Role': 'Learner', 'Count': summaryMetrics.learners, 'Percentage': `${summaryMetrics.total > 0 ? Math.round((summaryMetrics.learners / summaryMetrics.total) * 100) : 0}%` }
+    ];
+    
+    const analyticsSheet = XLSX.utils.json_to_sheet(roleAnalytics);
+    XLSX.utils.book_append_sheet(workbook, analyticsSheet, "Role Analytics");
+    
+    // Monthly registration trends
+    const monthlyData = userData.reduce((acc, user) => {
+      const month = new Date(user.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+      acc[month] = (acc[month] || 0) + 1;
+      return acc;
+    }, {});
+    
+    const monthlyTrends = Object.entries(monthlyData).map(([month, count]) => ({
+      'Month': month,
+      'New Users': count,
+      'Cumulative': Object.entries(monthlyData)
+        .filter(([m]) => new Date(m + ' 1') <= new Date(month + ' 1'))
+        .reduce((sum, [, c]) => sum + c, 0)
+    }));
+    
+    const trendsSheet = XLSX.utils.json_to_sheet(monthlyTrends);
+    XLSX.utils.book_append_sheet(workbook, trendsSheet, "Registration Trends");
+    
+    // Add metadata sheet
+    const metadata = [
+      { 'Field': 'Organization', 'Value': 'National Cyber Security Authority' },
+      { 'Field': 'Report Type', 'Value': 'User Management Report' },
+      { 'Field': 'System', 'Value': 'NCSA User Management System' },
+      { 'Field': 'Generated By', 'Value': 'Administrator' },
+      { 'Field': 'Generation Date', 'Value': new Date().toLocaleDateString() },
+      { 'Field': 'Generation Time', 'Value': new Date().toLocaleTimeString() },
+      { 'Field': 'Contact', 'Value': 'info@ncsa.gov.rw' },
+      { 'Field': 'Address', 'Value': 'Telecom House, 5th Floor, Kacyiru, Kigali' },
+      { 'Field': 'Data Classification', 'Value': 'Internal Use Only' },
+      { 'Field': 'Retention Period', 'Value': 'As per NCSA Data Policy' }
+    ];
+    
+    const metadataSheet = XLSX.utils.json_to_sheet(metadata);
+    XLSX.utils.book_append_sheet(workbook, metadataSheet, "Report Metadata");
+    
+    XLSX.writeFile(workbook, `NCSA_User_Management_Report_${new Date().toISOString().split('T')[0]}.xlsx`);
+  }
+};
 
   const filteredSortedData = useMemo(() => {
     return userData

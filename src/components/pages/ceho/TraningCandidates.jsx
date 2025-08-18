@@ -127,31 +127,273 @@ function ManageTrainingCandidates() {
     setSearchQuery(e.target.value);
     setCurrentPage(1);
   };
+  
 
-  const handleDownloadPDF = () => {
-    const doc = new jsPDF();
-    doc.text("Training Candidates Report", 14, 16);
-    doc.autoTable({ 
-      html: "#candidate-table",
-      startY: 22,
-      styles: {
-        fontSize: 8,
-        cellPadding: 2,
-      },
-      headStyles: {
-        fillColor: [41, 128, 185],
-        textColor: 255
+  const getImageAsBase64 = (imageSrc) => {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      try {
+        const dataURL = canvas.toDataURL('image/png');
+        resolve(dataURL);
+      } catch (error) {
+        reject(error);
       }
-    });
-    doc.save("training_candidates_report.pdf");
-  };
+    };
+    img.onerror = reject;
+    img.src = imageSrc;
+  });
+};
 
-  const handleDownloadExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(filteredData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Training Candidates");
-    XLSX.writeFile(workbook, "training_candidates.xlsx");
-  };
+
+
+const handleDownloadPDF = async () => {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.width;
+  const pageHeight = doc.internal.pageSize.height;
+  
+  // Add blue header background
+  doc.setFillColor(25, 62, 117); // Dark blue color matching your reference
+  doc.rect(0, 0, pageWidth, 40, 'F');
+  
+  // Add logo
+  try {
+    const logoBase64 = await getImageAsBase64(NCSALogo);
+    doc.addImage(logoBase64, 'PNG', 14, 8, 25, 12);
+  } catch (error) {
+    console.log('Logo could not be added to PDF:', error);
+  }
+  
+  // Header text
+  doc.setFontSize(16);
+  doc.setTextColor(255, 255, 255); // White text
+  doc.setFont("helvetica", "bold");
+  doc.text("NATIONAL CYBER SECURITY AUTHORITY", 45, 16);
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  doc.text("Training Management Report", 45, 24);
+  
+  // Reset text color to black for body content
+  doc.setTextColor(0, 0, 0);
+  
+  
+  // Date and summary info
+  doc.setFontSize(10);
+  doc.text(`Report Generated: ${new Date().toLocaleDateString('en-US', { 
+    year: 'numeric', 
+    month: 'long', 
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })}`, 14, 55);
+  
+  // Executive Summary
+  doc.setFontSize(14);
+  doc.setTextColor(41, 128, 185);
+  doc.text("EXECUTIVE SUMMARY", 14, 70);
+  
+  doc.setFontSize(10);
+  doc.setTextColor(0, 0, 0);
+  doc.text(`• Total Candidates: ${filteredData.length}`, 14, 80);
+  doc.text(`• Active Candidates: ${filteredData.filter(c => c.status === 'active').length}`, 14, 87);
+  doc.text(`• Completed Candidates: ${filteredData.filter(c => c.status === 'completed').length}`, 14, 94);
+  doc.text(`• Unique Training Programs: ${[...new Set(filteredData.map(c => c.training?.name).filter(Boolean))].length}`, 14, 101);
+  
+  // Filters Applied
+  const appliedFilters = [];
+  if (searchQuery) appliedFilters.push(`Search: "${searchQuery}"`);
+  if (trainingFilter) appliedFilters.push(`Training: "${trainingFilter}"`);
+  if (dateFilter) appliedFilters.push(`Date: ${dateFilter}`);
+  
+  if (appliedFilters.length > 0) {
+    doc.text("Applied Filters:", 14, 115);
+    appliedFilters.forEach((filter, index) => {
+      doc.text(`• ${filter}`, 20, 122 + (index * 7));
+    });
+  }
+  
+  // Training Statistics
+  doc.setFontSize(14);
+  doc.setTextColor(41, 128, 185);
+  doc.text("TRAINING STATISTICS", 14, appliedFilters.length > 0 ? 140 + (appliedFilters.length * 7) : 130);
+  
+  const trainingStats = {};
+  filteredData.forEach(candidate => {
+    const trainingName = candidate.training?.name || 'Unknown';
+    if (!trainingStats[trainingName]) {
+      trainingStats[trainingName] = { total: 0, active: 0, completed: 0 };
+    }
+    trainingStats[trainingName].total++;
+    if (candidate.status === 'active') trainingStats[trainingName].active++;
+    if (candidate.status === 'completed') trainingStats[trainingName].completed++;
+  });
+  
+  const statsStartY = appliedFilters.length > 0 ? 150 + (appliedFilters.length * 7) : 140;
+  let currentY = statsStartY;
+  
+  doc.setFontSize(10);
+  doc.setTextColor(0, 0, 0);
+  Object.entries(trainingStats).forEach(([training, stats]) => {
+    doc.text(`• ${training}: ${stats.total} total (${stats.active} active, ${stats.completed} completed)`, 14, currentY);
+    currentY += 7;
+  });
+  
+  // Detailed Table
+  doc.setFontSize(14);
+  doc.setTextColor(41, 128, 185);
+  doc.text("CANDIDATES DETAILS", 14, currentY + 15);
+  
+  // Prepare table data
+  const tableData = filteredData.map(candidate => [
+    `${candidate.learner?.first_name || 'N/A'} ${candidate.learner?.last_name || ''}`.trim(),
+    candidate.learner?.created_by?.phone_number || 'N/A',
+    candidate.training?.name || 'N/A',
+    candidate.created_at ? new Date(candidate.created_at).toLocaleDateString() : 'N/A',
+    candidate.status || 'N/A'
+  ]);
+  
+  doc.autoTable({
+    head: [['Candidate Name', 'Phone Number', 'Training Program', 'Enrollment Date', 'Status']],
+    body: tableData,
+    startY: currentY + 25,
+    styles: {
+      fontSize: 8,
+      cellPadding: 2,
+    },
+    headStyles: {
+      fillColor: [41, 128, 185],
+      textColor: 255,
+      fontSize: 9,
+      fontStyle: 'bold'
+    },
+    alternateRowStyles: {
+      fillColor: [245, 245, 245]
+    },
+    columnStyles: {
+      0: { cellWidth: 40 },
+      1: { cellWidth: 30 },
+      2: { cellWidth: 45 },
+      3: { cellWidth: 30 },
+      4: { cellWidth: 25 }
+    }
+  });
+  
+  // Footer
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(128, 128, 128);
+    doc.text("8 KG 7 St, Kacyiru, Kigali-Rwanda | info@ncsa.gov.rw | www.ncsa.gov.rw", 14, doc.internal.pageSize.height - 10);
+    doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width - 30, doc.internal.pageSize.height - 10);
+    doc.text(`© ${new Date().getFullYear()} National Cyber Security Authority. All rights reserved.`, 14, doc.internal.pageSize.height - 5);
+  }
+  
+  // Save the PDF
+  const fileName = `NCSA_Training_Candidates_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
+  doc.save(fileName);
+};
+
+const handleDownloadExcel = () => {
+  // Prepare the data for Excel export
+  const excelData = filteredData.map(candidate => ({
+    'Candidate Name': `${candidate.learner?.first_name || ''} ${candidate.learner?.last_name || ''}`.trim() || 'N/A',
+    'Phone Number': candidate.learner?.created_by?.phone_number || 'N/A',
+    'Training Program': candidate.training?.name || 'N/A',
+    'Enrollment Date': candidate.created_at ? new Date(candidate.created_at).toLocaleDateString() : 'N/A',
+    'Status': candidate.status || 'N/A',
+    'Created By': candidate.learner?.created_by?.email || 'N/A'
+  }));
+  
+  // Create summary data
+  const summaryData = [
+    { 'Metric': 'Total Candidates', 'Value': filteredData.length },
+    { 'Metric': 'Active Candidates', 'Value': filteredData.filter(c => c.status === 'active').length },
+    { 'Metric': 'Completed Candidates', 'Value': filteredData.filter(c => c.status === 'completed').length },
+    { 'Metric': 'Unique Training Programs', 'Value': [...new Set(filteredData.map(c => c.training?.name).filter(Boolean))].length },
+    { 'Metric': 'Report Generated', 'Value': new Date().toLocaleString() }
+  ];
+  
+  // Training statistics
+  const trainingStats = {};
+  filteredData.forEach(candidate => {
+    const trainingName = candidate.training?.name || 'Unknown';
+    if (!trainingStats[trainingName]) {
+      trainingStats[trainingName] = { total: 0, active: 0, completed: 0 };
+    }
+    trainingStats[trainingName].total++;
+    if (candidate.status === 'active') trainingStats[trainingName].active++;
+    if (candidate.status === 'completed') trainingStats[trainingName].completed++;
+  });
+  
+  const trainingStatsData = Object.entries(trainingStats).map(([training, stats]) => ({
+    'Training Program': training,
+    'Total Candidates': stats.total,
+    'Active': stats.active,
+    'Completed': stats.completed,
+    'Completion Rate': stats.total > 0 ? `${((stats.completed / stats.total) * 100).toFixed(1)}%` : '0%'
+  }));
+  
+  // Applied filters data
+  const filtersData = [];
+  if (searchQuery) filtersData.push({ 'Filter Type': 'Search Query', 'Value': searchQuery });
+  if (trainingFilter) filtersData.push({ 'Filter Type': 'Training Program', 'Value': trainingFilter });
+  if (dateFilter) filtersData.push({ 'Filter Type': 'Date', 'Value': dateFilter });
+  if (filtersData.length === 0) filtersData.push({ 'Filter Type': 'No filters applied', 'Value': 'All data included' });
+  
+  // Create workbook and worksheets
+  const workbook = XLSX.utils.book_new();
+  
+  // Summary worksheet
+  const summaryWorksheet = XLSX.utils.json_to_sheet(summaryData);
+  XLSX.utils.book_append_sheet(workbook, summaryWorksheet, "Executive Summary");
+  
+  // Training Statistics worksheet
+  const trainingStatsWorksheet = XLSX.utils.json_to_sheet(trainingStatsData);
+  XLSX.utils.book_append_sheet(workbook, trainingStatsWorksheet, "Training Statistics");
+  
+  // Applied Filters worksheet
+  const filtersWorksheet = XLSX.utils.json_to_sheet(filtersData);
+  XLSX.utils.book_append_sheet(workbook, filtersWorksheet, "Applied Filters");
+  
+  // Main data worksheet
+  const mainWorksheet = XLSX.utils.json_to_sheet(excelData);
+  XLSX.utils.book_append_sheet(workbook, mainWorksheet, "Candidates Data");
+  
+  // Add some styling to the summary sheet (this is basic, XLSX has limited styling options)
+  const summaryRange = XLSX.utils.decode_range(summaryWorksheet['!ref']);
+  for (let row = summaryRange.s.r; row <= summaryRange.e.r; row++) {
+    for (let col = summaryRange.s.c; col <= summaryRange.e.c; col++) {
+      const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+      if (!summaryWorksheet[cellAddress]) continue;
+      
+      // Add some basic formatting
+      if (!summaryWorksheet[cellAddress].s) summaryWorksheet[cellAddress].s = {};
+      if (row === 0) {
+        // Header row
+        summaryWorksheet[cellAddress].s.font = { bold: true };
+        summaryWorksheet[cellAddress].s.fill = { fgColor: { rgb: "2980B9" } };
+      }
+    }
+  }
+  
+  // Save the file
+  const fileName = `NCSA_Training_Candidates_Report_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+  
+  // Show success message
+  setSuccess("Excel report generated successfully with detailed analysis!");
+  setTimeout(() => setSuccess(""), 3000);
+};
+
+
 
   const resetFilters = () => {
     setSearchQuery("");
@@ -328,13 +570,7 @@ function ManageTrainingCandidates() {
                   <FileSpreadsheet className="h-4 w-4" />
                   <span>Excel</span>
                 </button>
-                {/* <Link
-                  to="/admin/createTrainingCandidate/"
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow flex items-center gap-2 transition-colors"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Add Candidate</span>
-                </Link> */}
+
               </div>
             </div>
 

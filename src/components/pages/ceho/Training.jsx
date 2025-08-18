@@ -179,18 +179,318 @@ function ManageTrainings() {
     }
   };
 
-  const handleDownload = {
-    PDF: () => {
-      const doc = new jsPDF();
-      doc.autoTable({ html: '#training-table' });
-      doc.save('trainings.pdf');
-    },
-    Excel: () => {
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(filteredSortedData), "Trainings");
-      XLSX.writeFile(workbook, "trainings.xlsx");
+// Helper function to convert image to base64 (handles CORS and loading issues)
+const getImageBase64 = (imageSrc) => {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        const dataURL = canvas.toDataURL('image/png');
+        resolve(dataURL);
+      } catch (error) {
+        console.error('Error converting image to base64:', error);
+        resolve(null);
+      }
+    };
+    
+    img.onerror = (error) => {
+      console.error('Error loading image:', error);
+      resolve(null);
+    };
+    
+    // Handle local imports by creating a blob URL if needed
+    if (imageSrc && typeof imageSrc === 'string') {
+      img.src = imageSrc;
+    } else {
+      resolve(null);
     }
-  };
+  });
+};
+
+// Enhanced download functions with professional formatting and analysis
+const handleDownload = {
+  PDF: async () => {
+    try {
+      const doc = new jsPDF();
+      
+      // Add logo with better error handling
+      try {
+        const logoBase64 = await getImageBase64(logo);
+        if (logoBase64) {
+          doc.addImage(logoBase64, 'PNG', 15, 15, 25, 25);
+        } else {
+          // Add a text placeholder if logo fails
+          doc.setFontSize(8);
+          doc.setTextColor(100, 100, 100);
+          doc.text('NCSA', 15, 35);
+        }
+      } catch (error) {
+        console.log('Logo could not be loaded, continuing without logo:', error);
+      }
+      
+      // Header with NCSA branding
+      doc.setFillColor(0, 51, 102); // NCSA primary color
+      doc.rect(0, 0, 210, 50, 'F');
+      
+      // Title
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(20);
+      doc.setFont(undefined, 'bold');
+      doc.text('NATIONAL CYBER SECURITY AUTHORITY', 50, 25);
+      doc.setFontSize(16);
+      doc.text('Training Management Report', 50, 35);
+      
+      // Report metadata
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(10);
+      doc.setFont(undefined, 'normal');
+      const currentDate = new Date().toLocaleDateString();
+      const currentTime = new Date().toLocaleTimeString();
+      doc.text(`Generated on: ${currentDate} at ${currentTime}`, 15, 60);
+      doc.text(`Total Records: ${filteredSortedData.length}`, 15, 67);
+      doc.text(`Filter Applied: ${searchQuery ? `Search: "${searchQuery}"` : 'None'}`, 15, 74);
+      
+      // Executive Summary
+      doc.setFontSize(14);
+      doc.setFont(undefined, 'bold');
+      doc.text('EXECUTIVE SUMMARY', 15, 90);
+      
+      doc.setFontSize(10);
+      doc.setFont(undefined, 'normal');
+      const summaryY = 100;
+      doc.text(`• Total Trainings: ${summaryMetrics.total}`, 15, summaryY);
+      doc.text(`• Total Modules: ${summaryMetrics.totalModules}`, 15, summaryY + 7);
+      doc.text(`• Average Modules per Training: ${summaryMetrics.avgModules}`, 15, summaryY + 14);
+      doc.text(`• New Trainings (Last 30 Days): ${summaryMetrics.newTrainingsLast30Days}`, 15, summaryY + 21);
+      doc.text(`• Training Growth Rate: ${summaryMetrics.total > 0 ? Math.round((summaryMetrics.newTrainingsLast30Days / summaryMetrics.total) * 100) : 0}%`, 15, summaryY + 28);
+      
+      // Filtered data analysis
+      if (filteredSortedData.length !== trainingData.length) {
+        doc.setFontSize(12);
+        doc.setFont(undefined, 'bold');
+        doc.text('FILTERED RESULTS ANALYSIS', 15, summaryY + 42);
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        const filteredModules = filteredSortedData.reduce((acc, training) => acc + (training.modules?.length || 0), 0);
+        doc.text(`• Filtered Trainings: ${filteredSortedData.length}`, 15, summaryY + 52);
+        doc.text(`• Filtered Modules: ${filteredModules}`, 15, summaryY + 59);
+        doc.text(`• Avg Modules in Filtered Results: ${filteredSortedData.length > 0 ? (filteredModules / filteredSortedData.length).toFixed(1) : 0}`, 15, summaryY + 66);
+      }
+      
+      // Table headers and data preparation
+      const tableHeaders = ['#', 'Training Name', 'Modules', 'Created By', 'Created Date'];
+      const tableData = filteredSortedData.map((training, index) => [
+        index + 1,
+        training.name || 'N/A',
+        training.modules?.length || 0,
+        training.created_by?.phone_number || 'System',
+        new Date(training.created_at).toLocaleDateString()
+      ]);
+      
+      // Add table
+      const tableStartY = filteredSortedData.length !== trainingData.length ? summaryY + 77 : summaryY + 42;
+      doc.autoTable({
+        head: [tableHeaders],
+        body: tableData,
+        startY: tableStartY,
+        theme: 'striped',
+        headStyles: { 
+          fillColor: [0, 51, 102], // NCSA primary color
+          textColor: [255, 255, 255],
+          fontSize: 10,
+          fontStyle: 'bold'
+        },
+        bodyStyles: { fontSize: 9 },
+        alternateRowStyles: { fillColor: [230, 240, 250] }, // NCSA light color
+        margin: { left: 15, right: 15 },
+      });
+      
+      // Training Statistics Summary
+      const finalY = doc.lastAutoTable.finalY || tableStartY + 50;
+      doc.setFontSize(12);
+      doc.setFont(undefined, 'bold');
+      doc.text('TRAINING STATISTICS', 15, finalY + 15);
+      
+      doc.setFontSize(9);
+      doc.setFont(undefined, 'normal');
+      const avgModulesText = `Average modules per training: ${summaryMetrics.avgModules}`;
+      const mostModulesTraining = filteredSortedData.reduce((max, training) => 
+        (training.modules?.length || 0) > (max.modules?.length || 0) ? training : max, 
+        filteredSortedData[0] || {}
+      );
+      
+      doc.text(`• ${avgModulesText}`, 15, finalY + 25);
+      if (mostModulesTraining.name) {
+        doc.text(`• Training with most modules: ${mostModulesTraining.name} (${mostModulesTraining.modules?.length || 0} modules)`, 15, finalY + 32);
+      }
+      doc.text(`• Content Coverage: ${summaryMetrics.totalModules} total learning modules`, 15, finalY + 39);
+      
+      // Footer
+      doc.setFontSize(8);
+      doc.setTextColor(100, 100, 100);
+      doc.text('This report is confidential and intended for authorized personnel only.', 15, finalY + 55);
+      doc.text('National Cyber Security Authority - Telecom House, 5th Floor, Kacyiru, Kigali', 15, finalY + 62);
+      doc.text('Contact: info@ncsa.gov.rw | Generated by NCSA Training Management System', 15, finalY + 69);
+      
+      // Page numbers
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(100, 100, 100);
+        doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width - 30, doc.internal.pageSize.height - 10);
+      }
+      
+      doc.save(`NCSA_Training_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+      
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      throw error;
+    }
+  },
+  
+  Excel: () => {
+    try {
+      // Create workbook with multiple sheets
+      const workbook = XLSX.utils.book_new();
+      
+      // Main data sheet
+      const mainData = filteredSortedData.map((training, index) => ({
+        'Serial Number': index + 1,
+        'Training Name': training.name || 'N/A',
+        'Number of Modules': training.modules?.length || 0,
+        'Created By': training.created_by?.phone_number || 'System',
+        'Creator Email': training.created_by?.email || 'N/A',
+        'Training Created': new Date(training.created_at).toLocaleDateString(),
+        'Created Time': new Date(training.created_at).toLocaleTimeString(),
+        'Days Since Creation': Math.floor((new Date() - new Date(training.created_at)) / (1000 * 60 * 60 * 24)),
+        'Training ID': training.id
+      }));
+      
+      const mainSheet = XLSX.utils.json_to_sheet(mainData);
+      XLSX.utils.book_append_sheet(workbook, mainSheet, "Training Data");
+      
+      // Summary sheet
+      const summaryData = [
+        { 'Metric': 'Report Generated', 'Value': new Date().toLocaleString() },
+        { 'Metric': 'Total Trainings in System', 'Value': trainingData.length },
+        { 'Metric': 'Filtered Results', 'Value': filteredSortedData.length },
+        { 'Metric': 'Total Modules', 'Value': summaryMetrics.totalModules },
+        { 'Metric': 'Average Modules per Training', 'Value': summaryMetrics.avgModules },
+        { 'Metric': 'New Trainings (30 days)', 'Value': summaryMetrics.newTrainingsLast30Days },
+        { 'Metric': 'Training Growth Rate (%)', 'Value': `${summaryMetrics.total > 0 ? Math.round((summaryMetrics.newTrainingsLast30Days / summaryMetrics.total) * 100) : 0}%` },
+        { 'Metric': 'Search Filter Applied', 'Value': searchQuery || 'None' },
+        { 'Metric': 'Date Filter From', 'Value': filters.dateFrom || 'None' },
+        { 'Metric': 'Date Filter To', 'Value': filters.dateTo || 'None' },
+      ];
+      
+      const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+      XLSX.utils.book_append_sheet(workbook, summarySheet, "Report Summary");
+      
+      // Training analytics sheet
+      const trainingAnalytics = filteredSortedData.map(training => ({
+        'Training Name': training.name,
+        'Module Count': training.modules?.length || 0,
+        'Content Density': training.modules?.length > 5 ? 'High' : training.modules?.length > 2 ? 'Medium' : 'Low',
+        'Creation Month': new Date(training.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long' }),
+        'Days Active': Math.floor((new Date() - new Date(training.created_at)) / (1000 * 60 * 60 * 24)),
+        'Created By': training.created_by?.phone_number || 'System'
+      }));
+      
+      const analyticsSheet = XLSX.utils.json_to_sheet(trainingAnalytics);
+      XLSX.utils.book_append_sheet(workbook, analyticsSheet, "Training Analytics");
+      
+      // Monthly creation trends
+      const monthlyData = trainingData.reduce((acc, training) => {
+        const month = new Date(training.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+        acc[month] = (acc[month] || 0) + 1;
+        return acc;
+      }, {});
+      
+      const monthlyTrends = Object.entries(monthlyData).map(([month, count]) => ({
+        'Month': month,
+        'New Trainings': count,
+        'Cumulative Trainings': Object.entries(monthlyData)
+          .filter(([m]) => new Date(m + ' 1') <= new Date(month + ' 1'))
+          .reduce((sum, [, c]) => sum + c, 0),
+        'Modules Created': trainingData
+          .filter(training => new Date(training.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) === month)
+          .reduce((sum, training) => sum + (training.modules?.length || 0), 0)
+      }));
+      
+      const trendsSheet = XLSX.utils.json_to_sheet(monthlyTrends);
+      XLSX.utils.book_append_sheet(workbook, trendsSheet, "Creation Trends");
+      
+      // Module distribution analysis
+      const moduleDistribution = [
+        { 'Module Range': '0 modules', 'Count': filteredSortedData.filter(t => (t.modules?.length || 0) === 0).length },
+        { 'Module Range': '1-2 modules', 'Count': filteredSortedData.filter(t => (t.modules?.length || 0) >= 1 && (t.modules?.length || 0) <= 2).length },
+        { 'Module Range': '3-5 modules', 'Count': filteredSortedData.filter(t => (t.modules?.length || 0) >= 3 && (t.modules?.length || 0) <= 5).length },
+        { 'Module Range': '6-10 modules', 'Count': filteredSortedData.filter(t => (t.modules?.length || 0) >= 6 && (t.modules?.length || 0) <= 10).length },
+        { 'Module Range': '10+ modules', 'Count': filteredSortedData.filter(t => (t.modules?.length || 0) > 10).length }
+      ];
+      
+      const distributionSheet = XLSX.utils.json_to_sheet(moduleDistribution);
+      XLSX.utils.book_append_sheet(workbook, distributionSheet, "Module Distribution");
+      
+      // Add metadata sheet
+      const metadata = [
+        { 'Field': 'Organization', 'Value': 'National Cyber Security Authority' },
+        { 'Field': 'Report Type', 'Value': 'Training Management Report' },
+        { 'Field': 'System', 'Value': 'NCSA Training Management System' },
+        { 'Field': 'Generated By', 'Value': 'Administrator' },
+        { 'Field': 'Generation Date', 'Value': new Date().toLocaleDateString() },
+        { 'Field': 'Generation Time', 'Value': new Date().toLocaleTimeString() },
+        { 'Field': 'Contact', 'Value': 'info@ncsa.gov.rw' },
+        { 'Field': 'Address', 'Value': 'Telecom House, 5th Floor, Kacyiru, Kigali' },
+        { 'Field': 'Data Classification', 'Value': 'Internal Use Only' },
+        { 'Field': 'Retention Period', 'Value': 'As per NCSA Data Policy' },
+        { 'Field': 'Total Training Programs', 'Value': trainingData.length },
+        { 'Field': 'Report Scope', 'Value': `${filteredSortedData.length} training programs included` }
+      ];
+      
+      const metadataSheet = XLSX.utils.json_to_sheet(metadata);
+      XLSX.utils.book_append_sheet(workbook, metadataSheet, "Report Metadata");
+      
+      XLSX.writeFile(workbook, `NCSA_Training_Management_Report_${new Date().toISOString().split('T')[0]}.xlsx`);
+      
+    } catch (error) {
+      console.error('Error generating Excel:', error);
+      throw error;
+    }
+  }
+};
+
+// Usage function for handling download clicks with proper error handling
+const handleDownloadClick = async (format) => {
+  try {
+    setMessage("Generating report... Please wait.");
+    setMessageType("success");
+    
+    if (format === 'PDF') {
+      await handleDownload.PDF();
+    } else {
+      handleDownload[format]();
+    }
+    
+    setDownloadMenuVisible(false);
+    setMessage(`${format} report generated successfully!`);
+    setTimeout(() => setMessage(""), 3000); // Clear message after 3 seconds
+    
+  } catch (error) {
+    console.error(`${format} download error:`, error);
+    setMessage(`Error generating ${format} report. Please try again.`);
+    setMessageType('error');
+    setTimeout(() => setMessage(""), 5000);
+  }
+};
 
   const filteredSortedData = useMemo(() => {
     return trainingData

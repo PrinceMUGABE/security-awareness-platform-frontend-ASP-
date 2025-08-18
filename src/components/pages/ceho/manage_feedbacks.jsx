@@ -194,35 +194,449 @@ function Admin_Manage_Feedbacks() {
     }
   };
 
-  const handleDownload = {
-    PDF: () => {
-      const doc = new jsPDF();
-      doc.autoTable({ html: "#feedback-table" });
-      doc.save("feedbacks.pdf");
-    },
-    Excel: () => {
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(
-        workbook,
-        XLSX.utils.json_to_sheet(feedbackData),
-        "Feedbacks"
-      );
-      XLSX.writeFile(workbook, "feedbacks.xlsx");
-    },
-    CSV: () => {
-      const csvContent =
-        "data:text/csv;charset=utf-8," +
-        Object.keys(feedbackData[0]).join(",") +
-        "\n" +
-        feedbackData.map((row) => Object.values(row).join(",")).join("\n");
-      const link = document.createElement("a");
-      link.setAttribute("href", encodeURI(csvContent));
-      link.setAttribute("download", "feedbacks.csv");
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    },
+// Enhanced PDF download function with professional formatting and analysis
+const handleDownloadPDF = () => {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  
+  // Calculate filtered stats
+  const totalRating = filteredData.reduce((sum, feedback) => sum + feedback.rating, 0);
+  const averageRating = filteredData.length > 0 ? (totalRating / filteredData.length).toFixed(1) : 0;
+  const ratingDistribution = [0, 0, 0, 0, 0];
+  filteredData.forEach(feedback => {
+    ratingDistribution[feedback.rating - 1]++;
+  });
+  
+  const highestRated = filteredData.reduce((max, feedback) => 
+    feedback.rating > max.rating ? feedback : max, filteredData[0] || {rating: 0});
+  const lowestRated = filteredData.reduce((min, feedback) => 
+    feedback.rating < min.rating ? feedback : min, filteredData[0] || {rating: 5});
+
+  // Convert logo to base64 and add to PDF
+  const addLogoAndHeader = () => {
+    // Header background
+    doc.setFillColor(41, 98, 179);
+    doc.rect(0, 0, pageWidth, 45, 'F');
+    
+    // Add logo if available
+    try {
+      const img = new Image();
+      img.onload = function() {
+        doc.addImage(NCASLogo, 'PNG', 10, 5, 30, 30);
+      };
+      img.src = NCASLogo;
+    } catch (error) {
+      console.log('Logo not available, using text header');
+    }
+    
+    // Header text
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('NATIONAL CYBER SECURITY AUTHORITY', pageWidth/2, 15, { align: 'center' });
+    
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Training Feedback Analysis Report', pageWidth/2, 25, { align: 'center' });
+    doc.text('Comprehensive Feedback Evaluation', pageWidth/2, 35, { align: 'center' });
+    
+    // Contact information
+    doc.setFontSize(8);
+    doc.text('8 KG 7 St, Kacyiru, Kigali-Rwanda | info@ncsa.gov.rw', pageWidth/2, 42, { align: 'center' });
   };
+
+  addLogoAndHeader();
+
+  // Report metadata
+  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(10);
+  doc.text(`Generated on: ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}`, 14, 55);
+  doc.text(`Analysis Period: ${filterConfig.dateRange.start || 'All Time'} - ${filterConfig.dateRange.end || 'Present'}`, 14, 60);
+  doc.text(`Total Feedback Records Analyzed: ${filteredData.length} of ${feedbackData.length}`, 14, 65);
+  
+  // Add filters information if any are applied
+  let yPos = 75;
+  if (searchQuery || filterConfig.rating.length > 0 || filterConfig.dateRange.start || filterConfig.dateRange.end || filterConfig.training) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('APPLIED FILTERS', 14, yPos);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    yPos += 7;
+    
+    if (searchQuery) {
+      doc.text(`• Search Query: "${searchQuery}"`, 20, yPos);
+      yPos += 5;
+    }
+    if (filterConfig.rating.length > 0) {
+      doc.text(`• Rating Filter: ${filterConfig.rating.join(', ')} star(s)`, 20, yPos);
+      yPos += 5;
+    }
+    if (filterConfig.dateRange.start) {
+      doc.text(`• Date Range Start: ${filterConfig.dateRange.start}`, 20, yPos);
+      yPos += 5;
+    }
+    if (filterConfig.dateRange.end) {
+      doc.text(`• Date Range End: ${filterConfig.dateRange.end}`, 20, yPos);
+      yPos += 5;
+    }
+    if (filterConfig.training) {
+      doc.text(`• Training Filter: Applied`, 20, yPos);
+      yPos += 5;
+    }
+    yPos += 8;
+  }
+
+  // Executive Summary
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setFillColor(240, 240, 240);
+  doc.rect(10, yPos-3, pageWidth-20, 8, 'F');
+  doc.text('EXECUTIVE SUMMARY', 14, yPos+2);
+  yPos += 15;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  
+  // Summary statistics
+  const summaryData = [
+    ['Total Feedback Responses', filteredData.length.toString()],
+    ['Average Rating Score', `${averageRating}/5.0 (${((averageRating/5)*100).toFixed(1)}%)`],
+    ['Highest Rating Received', `${highestRated?.rating || 'N/A'}/5 stars`],
+    ['Lowest Rating Received', `${lowestRated?.rating || 'N/A'}/5 stars`],
+    ['Overall Satisfaction Level', averageRating >= 4 ? 'Excellent' : averageRating >= 3 ? 'Good' : averageRating >= 2 ? 'Fair' : 'Needs Improvement']
+  ];
+
+  summaryData.forEach(([label, value]) => {
+    doc.text(`• ${label}:`, 14, yPos);
+    doc.setFont('helvetica', 'bold');
+    doc.text(value, 90, yPos);
+    doc.setFont('helvetica', 'normal');
+    yPos += 6;
+  });
+  yPos += 10;
+
+  // Rating Distribution Analysis
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setFillColor(240, 240, 240);
+  doc.rect(10, yPos-3, pageWidth-20, 8, 'F');
+  doc.text('RATING DISTRIBUTION ANALYSIS', 14, yPos+2);
+  yPos += 15;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+
+  const ratingLabels = ['1 Star (Poor)', '2 Stars (Below Average)', '3 Stars (Average)', '4 Stars (Good)', '5 Stars (Excellent)'];
+  ratingDistribution.forEach((count, index) => {
+    const percentage = filteredData.length > 0 ? ((count / filteredData.length) * 100).toFixed(1) : 0;
+    doc.text(`• ${ratingLabels[index]}:`, 14, yPos);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`${count} responses (${percentage}%)`, 90, yPos);
+    doc.setFont('helvetica', 'normal');
+    yPos += 6;
+  });
+  yPos += 10;
+
+  // Training Performance Analysis (if available)
+  const trainingStats = {};
+  filteredData.forEach(feedback => {
+    const training = feedback.training?.name || 'Unknown Training';
+    if (!trainingStats[training]) {
+      trainingStats[training] = { count: 0, totalRating: 0 };
+    }
+    trainingStats[training].count++;
+    trainingStats[training].totalRating += feedback.rating;
+  });
+
+  if (Object.keys(trainingStats).length > 1) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setFillColor(240, 240, 240);
+    doc.rect(10, yPos-3, pageWidth-20, 8, 'F');
+    doc.text('TRAINING PROGRAM ANALYSIS', 14, yPos+2);
+    yPos += 15;
+
+    Object.entries(trainingStats)
+      .sort((a, b) => (b[1].totalRating / b[1].count) - (a[1].totalRating / a[1].count))
+      .forEach(([training, stats]) => {
+        const avgRating = (stats.totalRating / stats.count).toFixed(1);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text(`${training}:`, 14, yPos);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        yPos += 5;
+        doc.text(`  Responses: ${stats.count} | Average Rating: ${avgRating}/5.0`, 20, yPos);
+        yPos += 8;
+      });
+    yPos += 10;
+  }
+
+  // Key Insights and Recommendations
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setFillColor(240, 240, 240);
+  doc.rect(10, yPos-3, pageWidth-20, 8, 'F');
+  doc.text('KEY INSIGHTS & RECOMMENDATIONS', 14, yPos+2);
+  yPos += 15;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  
+  const satisfactionRate = ((ratingDistribution[3] + ratingDistribution[4]) / filteredData.length * 100).toFixed(1);
+  
+  doc.text(`• Overall satisfaction rate: ${satisfactionRate}% (4-5 star ratings)`, 14, yPos);
+  yPos += 5;
+  
+  if (averageRating < 3) {
+    doc.text('• Critical: Low average rating requires immediate attention to training quality', 14, yPos);
+    yPos += 5;
+  } else if (averageRating < 4) {
+    doc.text('• Review training materials and delivery methods for improvement opportunities', 14, yPos);
+    yPos += 5;
+  } else {
+    doc.text('• Excellent performance: Continue current training methodologies', 14, yPos);
+    yPos += 5;
+  }
+  
+  const negativeRatings = ratingDistribution[0] + ratingDistribution[1];
+  if (negativeRatings > 0) {
+    doc.text(`• Address ${negativeRatings} negative feedback instances for quality improvement`, 14, yPos);
+    yPos += 5;
+  }
+  
+  doc.text('• Regular feedback monitoring recommended for continuous improvement', 14, yPos);
+  yPos += 15;
+
+  // Detailed Feedback Table
+  if (yPos > pageHeight - 60) {
+    doc.addPage();
+    yPos = 20;
+  }
+
+  const tableData = filteredData.map(feedback => [
+    `${feedback.rating}/5`,
+    feedback.comment?.substring(0, 80) + (feedback.comment?.length > 80 ? '...' : '') || "N/A",
+    feedback.training?.name || "N/A",
+    feedback.created_at ? new Date(feedback.created_at).toLocaleDateString() : "N/A",
+  ]);
+
+  doc.autoTable({
+    head: [['Rating', 'Feedback Comment', 'Training Program', 'Date Submitted']],
+    body: tableData,
+    startY: yPos,
+    styles: {
+      fontSize: 8,
+      cellPadding: 3,
+    },
+    headStyles: {
+      fillColor: [41, 98, 179],
+      textColor: 255,
+      fontStyle: 'bold',
+    },
+    alternateRowStyles: {
+      fillColor: [245, 245, 245],
+    },
+    columnStyles: {
+      0: { // Rating column
+        halign: 'center',
+        cellPadding: 2,
+      },
+      1: { // Comment column
+        cellWidth: 80,
+      }
+    },
+    didParseCell: function (data) {
+      // Color code rating cells
+      if (data.column.index === 0) {
+        const rating = parseInt(data.cell.text[0]);
+        if (rating >= 4) {
+          data.cell.styles.fillColor = [220, 252, 231];
+          data.cell.styles.textColor = [22, 101, 52];
+        } else if (rating === 3) {
+          data.cell.styles.fillColor = [255, 251, 235];
+          data.cell.styles.textColor = [146, 64, 14];
+        } else {
+          data.cell.styles.fillColor = [254, 226, 226];
+          data.cell.styles.textColor = [153, 27, 27];
+        }
+      }
+    },
+    margin: { top: 20, left: 14, right: 14 },
+  });
+
+  // Footer
+  const finalY = doc.lastAutoTable.finalY + 20;
+  doc.setFontSize(8);
+  doc.setTextColor(100, 100, 100);
+  doc.text(`Report generated by NCSA Training Feedback System - Page 1`, pageWidth/2, pageHeight - 10, { align: 'center' });
+  doc.text(`© ${new Date().getFullYear()} National Cyber Security Authority. All rights reserved.`, pageWidth/2, pageHeight - 5, { align: 'center' });
+
+  // Save the PDF
+  const fileName = `NCSA_Feedback_Analysis_${new Date().toISOString().split('T')[0]}.pdf`;
+  doc.save(fileName);
+};
+
+// Enhanced Excel download function with professional formatting and analysis
+const handleDownloadExcel = () => {
+  // Calculate filtered stats
+  const totalRating = filteredData.reduce((sum, feedback) => sum + feedback.rating, 0);
+  const averageRating = filteredData.length > 0 ? (totalRating / filteredData.length).toFixed(1) : 0;
+  const ratingDistribution = [0, 0, 0, 0, 0];
+  filteredData.forEach(feedback => {
+    ratingDistribution[feedback.rating - 1]++;
+  });
+
+  // Training statistics
+  const trainingStats = {};
+  filteredData.forEach(feedback => {
+    const training = feedback.training?.name || 'Unknown Training';
+    if (!trainingStats[training]) {
+      trainingStats[training] = { count: 0, totalRating: 0, comments: [] };
+    }
+    trainingStats[training].count++;
+    trainingStats[training].totalRating += feedback.rating;
+    if (feedback.comment) {
+      trainingStats[training].comments.push(feedback.comment);
+    }
+  });
+
+  // Create workbook
+  const workbook = XLSX.utils.book_new();
+
+  // Executive Summary Sheet
+  const summaryData = [
+    ['NATIONAL CYBER SECURITY AUTHORITY'],
+    ['Training Feedback Analysis Report - Comprehensive Feedback Evaluation'],
+    [''],
+    ['Report Generated:', new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString()],
+    ['Analysis Period:', `${filterConfig.dateRange.start || 'All Time'} - ${filterConfig.dateRange.end || 'Present'}`],
+    [''],
+    ['EXECUTIVE SUMMARY'],
+    ['Total Feedback Responses:', filteredData.length],
+    ['Average Rating Score:', `${averageRating}/5.0 (${((averageRating/5)*100).toFixed(1)}%)`],
+    ['Overall Satisfaction Level:', averageRating >= 4 ? 'Excellent' : averageRating >= 3 ? 'Good' : averageRating >= 2 ? 'Fair' : 'Needs Improvement'],
+    [''],
+    ['RATING DISTRIBUTION'],
+    ['5 Stars (Excellent):', `${ratingDistribution[4]} (${((ratingDistribution[4]/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['4 Stars (Good):', `${ratingDistribution[3]} (${((ratingDistribution[3]/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['3 Stars (Average):', `${ratingDistribution[2]} (${((ratingDistribution[2]/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['2 Stars (Below Average):', `${ratingDistribution[1]} (${((ratingDistribution[1]/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['1 Star (Poor):', `${ratingDistribution[0]} (${((ratingDistribution[0]/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    [''],
+    ['APPLIED FILTERS'],
+  ];
+
+  // Add filter information
+  if (searchQuery) summaryData.push(['Search Query:', searchQuery]);
+  if (filterConfig.rating.length > 0) summaryData.push(['Rating Filter:', filterConfig.rating.join(', ') + ' star(s)']);
+  if (filterConfig.dateRange.start) summaryData.push(['Date Range Start:', filterConfig.dateRange.start]);
+  if (filterConfig.dateRange.end) summaryData.push(['Date Range End:', filterConfig.dateRange.end]);
+  if (filterConfig.training) summaryData.push(['Training Filter:', 'Applied']);
+
+  const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
+  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Executive Summary');
+
+  // Detailed Feedback Sheet
+  const detailedData = filteredData.map(feedback => ({
+    'Rating': `${feedback.rating}/5`,
+    'Feedback Comment': feedback.comment || "N/A",
+    'Training Program': feedback.training?.name || "N/A",
+    'Training Description': feedback.training?.description || "N/A",
+    'Date Submitted': feedback.created_at ? new Date(feedback.created_at).toLocaleDateString() : "N/A",
+    'Timestamp': feedback.created_at ? new Date(feedback.created_at).toISOString() : "N/A",
+    'Feedback ID': feedback.id || "N/A"
+  }));
+
+  const detailedSheet = XLSX.utils.json_to_sheet(detailedData);
+  XLSX.utils.book_append_sheet(workbook, detailedSheet, 'Detailed Feedback');
+
+  // Training Analysis Sheet
+  const trainingAnalysisData = Object.entries(trainingStats).map(([training, stats]) => ({
+    'Training Program': training,
+    'Total Feedback Count': stats.count,
+    'Average Rating': (stats.totalRating / stats.count).toFixed(1),
+    'Rating Score': `${(stats.totalRating / stats.count).toFixed(1)}/5.0`,
+    'Satisfaction Percentage': `${((stats.totalRating / (stats.count * 5)) * 100).toFixed(1)}%`,
+    'Performance Level': (stats.totalRating / stats.count) >= 4 ? 'Excellent' : 
+                       (stats.totalRating / stats.count) >= 3 ? 'Good' : 
+                       (stats.totalRating / stats.count) >= 2 ? 'Fair' : 'Needs Improvement'
+  }));
+
+  const trainingSheet = XLSX.utils.json_to_sheet(trainingAnalysisData);
+  XLSX.utils.book_append_sheet(workbook, trainingSheet, 'Training Analysis');
+
+  // Rating Distribution Sheet
+  const distributionData = [
+    { 'Rating': '5 Stars (Excellent)', 'Count': ratingDistribution[4], 'Percentage': `${((ratingDistribution[4]/filteredData.length)*100 || 0).toFixed(1)}%` },
+    { 'Rating': '4 Stars (Good)', 'Count': ratingDistribution[3], 'Percentage': `${((ratingDistribution[3]/filteredData.length)*100 || 0).toFixed(1)}%` },
+    { 'Rating': '3 Stars (Average)', 'Count': ratingDistribution[2], 'Percentage': `${((ratingDistribution[2]/filteredData.length)*100 || 0).toFixed(1)}%` },
+    { 'Rating': '2 Stars (Below Average)', 'Count': ratingDistribution[1], 'Percentage': `${((ratingDistribution[1]/filteredData.length)*100 || 0).toFixed(1)}%` },
+    { 'Rating': '1 Star (Poor)', 'Count': ratingDistribution[0], 'Percentage': `${((ratingDistribution[0]/filteredData.length)*100 || 0).toFixed(1)}%` }
+  ];
+
+  const distributionSheet = XLSX.utils.json_to_sheet(distributionData);
+  XLSX.utils.book_append_sheet(workbook, distributionSheet, 'Rating Distribution');
+
+  // Save the Excel file
+  const fileName = `NCSA_Feedback_Analysis_${new Date().toISOString().split('T')[0]}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+};
+
+// Enhanced CSV download function with comprehensive data
+const handleDownloadCSV = () => {
+  const csvData = filteredData.map(feedback => ({
+    'Feedback ID': feedback.id,
+    'Rating': feedback.rating,
+    'Rating Label': feedback.rating === 5 ? 'Excellent' : 
+                   feedback.rating === 4 ? 'Good' : 
+                   feedback.rating === 3 ? 'Average' : 
+                   feedback.rating === 2 ? 'Below Average' : 'Poor',
+    'Comment': feedback.comment || '',
+    'Training Program': feedback.training?.name || 'N/A',
+    'Training Description': feedback.training?.description || 'N/A',
+    'Submitted Date': feedback.created_at ? new Date(feedback.created_at).toLocaleDateString() : 'N/A',
+    'Submitted Time': feedback.created_at ? new Date(feedback.created_at).toLocaleTimeString() : 'N/A',
+    'ISO Timestamp': feedback.created_at || 'N/A'
+  }));
+
+  // Add summary statistics at the top
+  const totalRating = filteredData.reduce((sum, feedback) => sum + feedback.rating, 0);
+  const averageRating = filteredData.length > 0 ? (totalRating / filteredData.length).toFixed(1) : 0;
+  
+  const csvHeaders = Object.keys(csvData[0] || {}).join(',');
+  const csvRows = csvData.map(row => Object.values(row).map(value => 
+    typeof value === 'string' && value.includes(',') ? `"${value}"` : value
+  ).join(','));
+  
+  const summaryStats = [
+    'NCSA Training Feedback Analysis Report',
+    `Generated on: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`,
+    `Total Feedback Records: ${filteredData.length}`,
+    `Average Rating: ${averageRating}/5.0`,
+    '',
+    csvHeaders,
+    ...csvRows
+  ];
+  
+  const csvContent = "data:text/csv;charset=utf-8," + summaryStats.join("\n");
+  
+  const link = document.createElement("a");
+  link.setAttribute("href", encodeURI(csvContent));
+  link.setAttribute("download", `NCSA_Feedback_Analysis_${new Date().toISOString().split('T')[0]}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+};
+
+// Updated handleDownload object
+const handleDownload = {
+  PDF: handleDownloadPDF,
+  Excel: handleDownloadExcel,
+  CSV: handleDownloadCSV,
+};
 
 
   const openModal = (feedback = null) => {

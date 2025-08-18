@@ -124,18 +124,346 @@ function AdminManageExamResults() {
     setCurrentPage(1);
   };
 
-  const handleDownloadPDF = () => {
-    const doc = new jsPDF();
-    doc.autoTable({ html: "#result-table" });
-    doc.save("results.pdf");
+// Enhanced PDF download function with professional formatting and analysis
+const handleDownloadPDF = () => {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  
+  // Calculate filtered stats
+  const filteredPassedResults = filteredData.filter(result => result.status === "succeed").length;
+  const filteredFailedResults = filteredData.filter(result => result.status === "failed").length;
+  const filteredPendingResults = filteredData.filter(result => 
+    result.status !== "succeed" && result.status !== "failed"
+  ).length;
+  const passRate = filteredData.length > 0 ? ((filteredPassedResults / filteredData.length) * 100).toFixed(1) : 0;
+
+  // Convert logo to base64 and add to PDF
+  const addLogoAndHeader = () => {
+    // Header background
+    doc.setFillColor(41, 98, 179);
+    doc.rect(0, 0, pageWidth, 45, 'F');
+    
+    // Add logo if available
+    try {
+      // Create a temporary image to get logo dimensions
+      const img = new Image();
+      img.onload = function() {
+        // Add logo to PDF
+        doc.addImage(NCSALogo, 'PNG', 10, 5, 30, 30);
+      };
+      img.src = NCSALogo;
+    } catch (error) {
+      console.log('Logo not available, using text header');
+    }
+    
+    // Header text
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('NATIONAL CYBER SECURITY AUTHORITY', pageWidth/2, 15, { align: 'center' });
+    
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Training Management Report', pageWidth/2, 25, { align: 'center' });
+    doc.text('Exam Results Analysis', pageWidth/2, 35, { align: 'center' });
+    
+    // Contact information
+    doc.setFontSize(8);
+    doc.text('8 KG 7 St, Kacyiru, Kigali-Rwanda | info@ncsa.gov.rw', pageWidth/2, 42, { align: 'center' });
   };
 
-  const handleDownloadExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(filteredData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "results");
-    XLSX.writeFile(workbook, "results.xlsx");
-  };
+  addLogoAndHeader();
+
+  // Report metadata
+  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(10);
+  doc.text(`Generated on: ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}`, 14, 55);
+  doc.text(`Report Period: ${dateFilter || 'All Time'}`, 14, 60);
+  doc.text(`Total Records Analyzed: ${filteredData.length} of ${resultData.length}`, 14, 65);
+  
+  // Add filters information if any are applied
+  let yPos = 75;
+  if (searchQuery || statusFilter || trainingFilter || dateFilter) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('APPLIED FILTERS', 14, yPos);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    yPos += 7;
+    
+    if (searchQuery) {
+      doc.text(`• Search Query: "${searchQuery}"`, 20, yPos);
+      yPos += 5;
+    }
+    if (statusFilter) {
+      doc.text(`• Status Filter: ${statusFilter}`, 20, yPos);
+      yPos += 5;
+    }
+    if (trainingFilter) {
+      doc.text(`• Training Filter: ${trainingFilter}`, 20, yPos);
+      yPos += 5;
+    }
+    if (dateFilter) {
+      doc.text(`• Date Filter: ${dateFilter}`, 20, yPos);
+      yPos += 5;
+    }
+    yPos += 8;
+  }
+
+  // Executive Summary
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setFillColor(240, 240, 240);
+  doc.rect(10, yPos-3, pageWidth-20, 8, 'F');
+  doc.text('EXECUTIVE SUMMARY', 14, yPos+2);
+  yPos += 15;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  
+  // Create summary boxes
+  const summaryData = [
+    ['Total Candidates Evaluated', filteredData.length.toString()],
+    ['Successfully Passed', `${filteredPassedResults} (${((filteredPassedResults/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['Failed Examinations', `${filteredFailedResults} (${((filteredFailedResults/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['Pending Results', `${filteredPendingResults} (${((filteredPendingResults/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['Overall Success Rate', `${passRate}%`]
+  ];
+
+  summaryData.forEach(([label, value]) => {
+    doc.text(`• ${label}:`, 14, yPos);
+    doc.setFont('helvetica', 'bold');
+    doc.text(value, 80, yPos);
+    doc.setFont('helvetica', 'normal');
+    yPos += 6;
+  });
+  yPos += 10;
+
+  // Training Performance Analysis
+  const trainingStats = {};
+  filteredData.forEach(result => {
+    const training = result.exam?.training?.name || 'Unknown Training';
+    if (!trainingStats[training]) {
+      trainingStats[training] = { total: 0, passed: 0, failed: 0, pending: 0 };
+    }
+    trainingStats[training].total++;
+    if (result.status === 'succeed') trainingStats[training].passed++;
+    else if (result.status === 'failed') trainingStats[training].failed++;
+    else trainingStats[training].pending++;
+  });
+
+  if (Object.keys(trainingStats).length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.setFillColor(240, 240, 240);
+    doc.rect(10, yPos-3, pageWidth-20, 8, 'F');
+    doc.text('TRAINING PERFORMANCE ANALYSIS', 14, yPos+2);
+    yPos += 15;
+
+    Object.entries(trainingStats)
+      .sort((a, b) => b[1].total - a[1].total)
+      .forEach(([training, stats]) => {
+        const trainingPassRate = ((stats.passed / stats.total) * 100).toFixed(1);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text(`${training}:`, 14, yPos);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        yPos += 5;
+        doc.text(`  Total: ${stats.total} | Passed: ${stats.passed} | Failed: ${stats.failed} | Success Rate: ${trainingPassRate}%`, 20, yPos);
+        yPos += 8;
+      });
+    yPos += 10;
+  }
+
+  // Recommendations section
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setFillColor(240, 240, 240);
+  doc.rect(10, yPos-3, pageWidth-20, 8, 'F');
+  doc.text('RECOMMENDATIONS', 14, yPos+2);
+  yPos += 15;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  
+  if (passRate < 70) {
+    doc.text('• Review training materials and assessment criteria due to low pass rate', 14, yPos);
+    yPos += 5;
+  }
+  if (filteredPendingResults > filteredData.length * 0.1) {
+    doc.text('• Address pending results to ensure timely completion of evaluations', 14, yPos);
+    yPos += 5;
+  }
+  doc.text('• Continue monitoring performance trends for quality assurance', 14, yPos);
+  yPos += 5;
+  doc.text('• Consider additional support for underperforming training programs', 14, yPos);
+  yPos += 15;
+
+  // Detailed Results Table
+  if (yPos > pageHeight - 60) {
+    doc.addPage();
+    yPos = 20;
+  }
+
+  const tableData = filteredData.map(result => [
+    result.candidate?.learner?.first_name || "N/A",
+    result.candidate?.learner?.last_name || "N/A",
+    result.candidate?.learner?.created_by?.phone_number || "N/A",
+    result.exam?.training?.name || "N/A",
+    result.status || "N/A",
+    result.created_at ? new Date(result.created_at).toLocaleDateString() : "N/A"
+  ]);
+
+  doc.autoTable({
+    head: [['First Name', 'Last Name', 'Phone Number', 'Training Program', 'Status', 'Completion Date']],
+    body: tableData,
+    startY: yPos,
+    styles: {
+      fontSize: 8,
+      cellPadding: 3,
+    },
+    headStyles: {
+      fillColor: [41, 98, 179],
+      textColor: 255,
+      fontStyle: 'bold',
+    },
+    alternateRowStyles: {
+      fillColor: [245, 245, 245],
+    },
+    columnStyles: {
+      4: { // Status column
+        halign: 'center',
+        cellPadding: 2,
+      }
+    },
+    didParseCell: function (data) {
+      // Color code status cells
+      if (data.column.index === 4) {
+        const status = data.cell.text[0];
+        if (status === 'succeed') {
+          data.cell.styles.fillColor = [220, 252, 231];
+          data.cell.styles.textColor = [22, 101, 52];
+        } else if (status === 'failed') {
+          data.cell.styles.fillColor = [254, 226, 226];
+          data.cell.styles.textColor = [153, 27, 27];
+        } else {
+          data.cell.styles.fillColor = [255, 251, 235];
+          data.cell.styles.textColor = [146, 64, 14];
+        }
+      }
+    },
+    margin: { top: 20, left: 14, right: 14 },
+  });
+
+  // Footer
+  const finalY = doc.lastAutoTable.finalY + 20;
+  doc.setFontSize(8);
+  doc.setTextColor(100, 100, 100);
+  doc.text(`Report generated by NCSA Training Management System - Page 1`, pageWidth/2, pageHeight - 10, { align: 'center' });
+  doc.text(`© ${new Date().getFullYear()} National Cyber Security Authority. All rights reserved.`, pageWidth/2, pageHeight - 5, { align: 'center' });
+
+  // Save the PDF
+  const fileName = `NCSA_Training_Results_${new Date().toISOString().split('T')[0]}.pdf`;
+  doc.save(fileName);
+};
+
+// Enhanced Excel download function with professional formatting and analysis
+const handleDownloadExcel = () => {
+  // Calculate filtered stats
+  const filteredPassedResults = filteredData.filter(result => result.status === "succeed").length;
+  const filteredFailedResults = filteredData.filter(result => result.status === "failed").length;
+  const filteredPendingResults = filteredData.filter(result => 
+    result.status !== "succeed" && result.status !== "failed"
+  ).length;
+  const passRate = filteredData.length > 0 ? ((filteredPassedResults / filteredData.length) * 100).toFixed(1) : 0;
+
+  // Training statistics
+  const trainingStats = {};
+  filteredData.forEach(result => {
+    const training = result.exam?.training?.name || 'Unknown Training';
+    if (!trainingStats[training]) {
+      trainingStats[training] = { total: 0, passed: 0, failed: 0, pending: 0 };
+    }
+    trainingStats[training].total++;
+    if (result.status === 'succeed') trainingStats[training].passed++;
+    else if (result.status === 'failed') trainingStats[training].failed++;
+    else trainingStats[training].pending++;
+  });
+
+  // Create workbook
+  const workbook = XLSX.utils.book_new();
+
+  // Executive Summary Sheet
+  const summaryData = [
+    ['NATIONAL CYBER SECURITY AUTHORITY'],
+    ['Training Management Report - Exam Results Analysis'],
+    [''],
+    ['Report Generated:', new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString()],
+    ['Report Period:', dateFilter || 'All Time'],
+    [''],
+    ['EXECUTIVE SUMMARY'],
+    ['Total Candidates Evaluated:', filteredData.length],
+    ['Successfully Passed:', `${filteredPassedResults} (${((filteredPassedResults/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['Failed Examinations:', `${filteredFailedResults} (${((filteredFailedResults/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['Pending Results:', `${filteredPendingResults} (${((filteredPendingResults/filteredData.length)*100 || 0).toFixed(1)}%)`],
+    ['Overall Success Rate:', `${passRate}%`],
+    [''],
+    ['APPLIED FILTERS'],
+  ];
+
+  // Add filter information
+  if (searchQuery) summaryData.push(['Search Query:', searchQuery]);
+  if (statusFilter) summaryData.push(['Status Filter:', statusFilter]);
+  if (trainingFilter) summaryData.push(['Training Filter:', trainingFilter]);
+  if (dateFilter) summaryData.push(['Date Filter:', dateFilter]);
+
+  summaryData.push(['']);
+  summaryData.push(['TRAINING PERFORMANCE ANALYSIS']);
+  
+  Object.entries(trainingStats)
+    .sort((a, b) => b[1].total - a[1].total)
+    .forEach(([training, stats]) => {
+      const trainingPassRate = ((stats.passed / stats.total) * 100).toFixed(1);
+      summaryData.push([training + ':', `Total: ${stats.total}, Passed: ${stats.passed}, Failed: ${stats.failed}, Success Rate: ${trainingPassRate}%`]);
+    });
+
+  const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
+  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Executive Summary');
+
+  // Detailed Results Sheet
+  const detailedData = filteredData.map(result => ({
+    'First Name': result.candidate?.learner?.first_name || "N/A",
+    'Last Name': result.candidate?.learner?.last_name || "N/A",
+    'Phone Number': result.candidate?.learner?.created_by?.phone_number || "N/A",
+    'Training Program': result.exam?.training?.name || "N/A",
+    'Status': result.status || "N/A",
+    'Completion Date': result.created_at ? new Date(result.created_at).toLocaleDateString() : "N/A",
+    'Created At': result.created_at ? new Date(result.created_at).toISOString() : "N/A"
+  }));
+
+  const detailedSheet = XLSX.utils.json_to_sheet(detailedData);
+  XLSX.utils.book_append_sheet(workbook, detailedSheet, 'Detailed Results');
+
+  // Training Statistics Sheet
+  const trainingStatsData = Object.entries(trainingStats).map(([training, stats]) => ({
+    'Training Program': training,
+    'Total Candidates': stats.total,
+    'Passed': stats.passed,
+    'Failed': stats.failed,
+    'Pending': stats.pending,
+    'Success Rate (%)': ((stats.passed / stats.total) * 100).toFixed(1),
+    'Failure Rate (%)': ((stats.failed / stats.total) * 100).toFixed(1)
+  }));
+
+  const statsSheet = XLSX.utils.json_to_sheet(trainingStatsData);
+  XLSX.utils.book_append_sheet(workbook, statsSheet, 'Training Statistics');
+
+  // Save the Excel file
+  const fileName = `NCSA_Training_Results_${new Date().toISOString().split('T')[0]}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+};
 
   const resetFilters = () => {
     setSearchQuery("");

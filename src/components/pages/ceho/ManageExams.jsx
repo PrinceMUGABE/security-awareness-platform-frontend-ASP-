@@ -104,18 +104,455 @@ function AdminManageExams() {
     setCurrentPage(1);
   };
 
-  const handleDownloadPDF = () => {
-    const doc = new jsPDF();
-    doc.autoTable({ html: "#exam-table" });
-    doc.save("exams.pdf");
-  };
+// Helper function to convert image to base64
+const getImageAsBase64 = (imageSrc) => {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      try {
+        const dataURL = canvas.toDataURL('image/png');
+        resolve(dataURL);
+      } catch (error) {
+        reject(error);
+      }
+    };
+    img.onerror = reject;
+    img.src = imageSrc;
+  });
+};
 
-  const handleDownloadExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(filteredData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "exams");
-    XLSX.writeFile(workbook, "exams.xlsx");
-  };
+// Enhanced state management
+const [isExporting, setIsExporting] = useState({ pdf: false, excel: false });
+
+const handleDownloadPDF = async () => {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.width;
+  const pageHeight = doc.internal.pageSize.height;
+  
+  // Add blue header background
+  doc.setFillColor(25, 62, 117); // Dark blue color
+  doc.rect(0, 0, pageWidth, 40, 'F');
+  
+  // Add logo
+  try {
+    const logoBase64 = await getImageAsBase64(NCSALogo);
+    doc.addImage(logoBase64, 'PNG', 14, 8, 25, 12);
+  } catch (error) {
+    console.log('Logo could not be added to PDF:', error);
+  }
+  
+  // Header text
+  doc.setFontSize(16);
+  doc.setTextColor(255, 255, 255); // White text
+  doc.setFont("helvetica", "bold");
+  doc.text("NATIONAL CYBER SECURITY AUTHORITY", 45, 16);
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "normal");
+  doc.text("Exam Management Report", 45, 24);
+  
+  // Reset text color to black for body content
+  doc.setTextColor(0, 0, 0);
+  
+  // Document info section
+  let currentY = 55;
+  doc.setFontSize(10);
+  doc.text(`Document ID: EMR-${Date.now()}`, 14, currentY);
+  doc.text(`Report Generated: ${new Date().toLocaleDateString('en-US', { 
+    weekday: 'long',
+    year: 'numeric', 
+    month: 'long', 
+    day: 'numeric',
+  })} at ${new Date().toLocaleTimeString('en-US', { 
+    hour: '2-digit', 
+    minute: '2-digit',
+    hour12: true 
+  })}`, 14, currentY + 7);
+  doc.text(`Total Records: ${sortedData.length}`, 14, currentY + 14);
+  
+  // Add a line separator
+  currentY += 25;
+  doc.setDrawColor(200, 200, 200);
+  doc.line(14, currentY, pageWidth - 14, currentY);
+  
+  // Executive Summary section
+  currentY += 10;
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(25, 62, 117);
+  doc.text("EXECUTIVE SUMMARY", 14, currentY);
+  
+  currentY += 10;
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(0, 0, 0);
+  
+  // Calculate statistics
+  const oneWeekAgo = new Date();
+  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+  const recentExamsCount = sortedData.filter(exam => new Date(exam.created_at) >= oneWeekAgo).length;
+  const uniqueTrainings = [...new Set(sortedData.map(exam => exam.training?.name).filter(Boolean))].length;
+  const totalMarks = sortedData.reduce((sum, exam) => sum + (exam.total_marks || 0), 0);
+  const averageMarks = sortedData.length > 0 ? (totalMarks / sortedData.length).toFixed(1) : 0;
+  
+  // Summary statistics in a structured format
+  const summaryData = [
+    ['Total Exams', sortedData.length.toString()],
+    ['Recent Exams (7 days)', recentExamsCount.toString()],
+    ['Unique Training Programs', uniqueTrainings.toString()],
+    ['Average Total Marks', averageMarks.toString()],
+    ['Total Marks Sum', totalMarks.toString()]
+  ];
+  
+  doc.autoTable({
+    body: summaryData,
+    startY: currentY,
+    theme: 'plain',
+    styles: {
+      fontSize: 10,
+      cellPadding: 3,
+    },
+    columnStyles: {
+      0: { fontStyle: 'bold', cellWidth: 50 },
+      1: { cellWidth: 30, halign: 'center' }
+    },
+    margin: { left: 14, right: 14 },
+    tableWidth: 80
+  });
+  
+  currentY = doc.lastAutoTable.finalY + 15;
+  
+  // Applied Filters section
+  const appliedFilters = [];
+  if (searchQuery) appliedFilters.push(['Search Query', searchQuery]);
+  if (filterOption !== 'all') appliedFilters.push(['Filter Type', filterOption]);
+  if (sortConfig.key && sortConfig.direction) {
+    appliedFilters.push(['Sort By', `${sortConfig.key} (${sortConfig.direction})`]);
+  }
+  if (appliedFilters.length === 0) appliedFilters.push(['Filters Applied', 'None - All data included']);
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(25, 62, 117);
+  doc.text("APPLIED FILTERS", 14, currentY);
+  
+  currentY += 8;
+  doc.autoTable({
+    body: appliedFilters,
+    startY: currentY,
+    theme: 'grid',
+    styles: {
+      fontSize: 9,
+      cellPadding: 2,
+    },
+    headStyles: {
+      fillColor: [240, 240, 240],
+      textColor: [0, 0, 0],
+      fontStyle: 'bold'
+    },
+    columnStyles: {
+      0: { fontStyle: 'bold', cellWidth: 40 },
+      1: { cellWidth: 60 }
+    },
+    margin: { left: 14, right: 14 }
+  });
+  
+  currentY = doc.lastAutoTable.finalY + 15;
+  
+  // Training Statistics section
+  const trainingStats = {};
+  sortedData.forEach(exam => {
+    const trainingName = exam.training?.name || 'Unknown Program';
+    if (!trainingStats[trainingName]) {
+      trainingStats[trainingName] = { 
+        total: 0, 
+        totalMarks: 0,
+        recent: 0,
+        creators: new Set()
+      };
+    }
+    trainingStats[trainingName].total++;
+    trainingStats[trainingName].totalMarks += (exam.total_marks || 0);
+    if (new Date(exam.created_at) >= oneWeekAgo) {
+      trainingStats[trainingName].recent++;
+    }
+    if (exam.created_by?.phone_number) {
+      trainingStats[trainingName].creators.add(exam.created_by.phone_number);
+    }
+  });
+  
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(25, 62, 117);
+  doc.text("TRAINING STATISTICS", 14, currentY);
+  
+  currentY += 8;
+  const trainingStatsData = Object.entries(trainingStats).map(([training, stats]) => [
+    training,
+    stats.total.toString(),
+    stats.recent.toString(),
+    stats.total > 0 ? (stats.totalMarks / stats.total).toFixed(1) : '0',
+    stats.creators.size.toString()
+  ]);
+  
+  doc.autoTable({
+    head: [['Training Program', 'Total Exams', 'Recent', 'Avg Marks', 'Creators']],
+    body: trainingStatsData,
+    startY: currentY,
+    theme: 'grid',
+    styles: {
+      fontSize: 9,
+      cellPadding: 2,
+    },
+    headStyles: {
+      fillColor: [25, 62, 117],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold'
+    },
+    alternateRowStyles: {
+      fillColor: [248, 248, 248]
+    },
+    columnStyles: {
+      0: { cellWidth: 60 },
+      1: { cellWidth: 25, halign: 'center' },
+      2: { cellWidth: 20, halign: 'center' },
+      3: { cellWidth: 25, halign: 'center' },
+      4: { cellWidth: 20, halign: 'center' }
+    },
+    margin: { left: 14, right: 14 }
+  });
+  
+  // Add new page for detailed exam data
+  doc.addPage();
+  currentY = 20;
+  
+  // Detailed exams table
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(25, 62, 117);
+  doc.text("DETAILED EXAM DATA", 14, currentY);
+  
+  currentY += 10;
+  const tableData = sortedData.map((exam, index) => [
+    (index + 1).toString(),
+    exam.training?.name || 'N/A',
+    exam.created_by?.phone_number || 'N/A',
+    exam.created_by?.email || 'N/A',
+    exam.created_at ? new Date(exam.created_at).toLocaleDateString() : 'N/A',
+    (exam.total_marks || 0).toString()
+  ]);
+  
+  doc.autoTable({
+    head: [['#', 'Training Program', 'Creator Phone', 'Creator Email', 'Created Date', 'Total Marks']],
+    body: tableData,
+    startY: currentY,
+    theme: 'grid',
+    styles: {
+      fontSize: 8,
+      cellPadding: 2,
+    },
+    headStyles: {
+      fillColor: [25, 62, 117],
+      textColor: [255, 255, 255],
+      fontSize: 9,
+      fontStyle: 'bold'
+    },
+    alternateRowStyles: {
+      fillColor: [248, 248, 248]
+    },
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 50 },
+      2: { cellWidth: 30 },
+      3: { cellWidth: 40 },
+      4: { cellWidth: 25, halign: 'center' },
+      5: { cellWidth: 20, halign: 'center' }
+    },
+    margin: { left: 14, right: 14 }
+  });
+  
+  // Add footer to all pages
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    
+    // Footer background
+    doc.setFillColor(245, 245, 245);
+    doc.rect(0, pageHeight - 25, pageWidth, 25, 'F');
+    
+    doc.setFontSize(8);
+    doc.setTextColor(80, 80, 80);
+    doc.text("8 KG 7 St, Kacyiru, Kigali-Rwanda | info@ncsa.gov.rw | www.ncsa.gov.rw", 14, pageHeight - 15);
+    doc.text(`© ${new Date().getFullYear()} National Cyber Security Authority. All rights reserved.`, 14, pageHeight - 8);
+    doc.text(`Page ${i} of ${pageCount}`, pageWidth - 25, pageHeight - 8);
+  }
+  
+  // Save the PDF
+  const fileName = `NCSA_Exam_Management_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
+  doc.save(fileName);
+};
+
+const handleDownloadExcel = () => {
+  // Prepare the data for Excel export
+  const excelData = sortedData.map(exam => ({
+    'Training Program': exam.training?.name || 'N/A',
+    'Creator Phone': exam.created_by?.phone_number || 'N/A',
+    'Creator Email': exam.created_by?.email || 'N/A',
+    'Created Date': exam.created_at ? new Date(exam.created_at).toLocaleDateString() : 'N/A',
+    'Total Marks': exam.total_marks || 0,
+    'Exam ID': exam.id || 'N/A'
+  }));
+  
+  // Calculate statistics for summary
+  const oneWeekAgo = new Date();
+  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+  const recentExamsCount = sortedData.filter(exam => new Date(exam.created_at) >= oneWeekAgo).length;
+  const uniqueTrainings = [...new Set(sortedData.map(exam => exam.training?.name).filter(Boolean))].length;
+  const totalMarks = sortedData.reduce((sum, exam) => sum + (exam.total_marks || 0), 0);
+  const averageMarks = sortedData.length > 0 ? (totalMarks / sortedData.length).toFixed(1) : 0;
+  
+  // Create summary data
+  const summaryData = [
+    { 'Metric': 'Total Exams', 'Value': sortedData.length },
+    { 'Metric': 'Recent Exams (7 days)', 'Value': recentExamsCount },
+    { 'Metric': 'Unique Training Programs', 'Value': uniqueTrainings },
+    { 'Metric': 'Average Total Marks', 'Value': averageMarks },
+    { 'Metric': 'Total Marks Sum', 'Value': totalMarks },
+    { 'Metric': 'Report Generated', 'Value': new Date().toLocaleString() }
+  ];
+  
+  // Training statistics
+  const trainingStats = {};
+  sortedData.forEach(exam => {
+    const trainingName = exam.training?.name || 'Unknown Program';
+    if (!trainingStats[trainingName]) {
+      trainingStats[trainingName] = { 
+        total: 0, 
+        totalMarks: 0,
+        recent: 0,
+        creators: new Set()
+      };
+    }
+    trainingStats[trainingName].total++;
+    trainingStats[trainingName].totalMarks += (exam.total_marks || 0);
+    if (new Date(exam.created_at) >= oneWeekAgo) {
+      trainingStats[trainingName].recent++;
+    }
+    if (exam.created_by?.phone_number) {
+      trainingStats[trainingName].creators.add(exam.created_by.phone_number);
+    }
+  });
+  
+  const trainingStatsData = Object.entries(trainingStats).map(([training, stats]) => ({
+    'Training Program': training,
+    'Total Exams': stats.total,
+    'Recent Exams': stats.recent,
+    'Average Marks': stats.total > 0 ? (stats.totalMarks / stats.total).toFixed(1) : '0',
+    'Unique Creators': stats.creators.size,
+    'Total Marks': stats.totalMarks
+  }));
+  
+  // Applied filters data
+  const filtersData = [];
+  if (searchQuery) filtersData.push({ 'Filter Type': 'Search Query', 'Value': searchQuery });
+  if (filterOption !== 'all') filtersData.push({ 'Filter Type': 'Filter Option', 'Value': filterOption });
+  if (sortConfig.key && sortConfig.direction) {
+    filtersData.push({ 'Filter Type': 'Sort Order', 'Value': `${sortConfig.key} (${sortConfig.direction})` });
+  }
+  if (filtersData.length === 0) filtersData.push({ 'Filter Type': 'No filters applied', 'Value': 'All data included' });
+  
+  // Creator analysis
+  const creatorStats = {};
+  sortedData.forEach(exam => {
+    const creatorPhone = exam.created_by?.phone_number || 'Unknown';
+    const creatorEmail = exam.created_by?.email || 'N/A';
+    if (!creatorStats[creatorPhone]) {
+      creatorStats[creatorPhone] = {
+        email: creatorEmail,
+        examCount: 0,
+        totalMarks: 0,
+        trainings: new Set()
+      };
+    }
+    creatorStats[creatorPhone].examCount++;
+    creatorStats[creatorPhone].totalMarks += (exam.total_marks || 0);
+    if (exam.training?.name) {
+      creatorStats[creatorPhone].trainings.add(exam.training.name);
+    }
+  });
+  
+  const creatorAnalysisData = Object.entries(creatorStats).map(([phone, stats]) => ({
+    'Creator Phone': phone,
+    'Creator Email': stats.email,
+    'Exams Created': stats.examCount,
+    'Total Marks': stats.totalMarks,
+    'Average Marks': stats.examCount > 0 ? (stats.totalMarks / stats.examCount).toFixed(1) : '0',
+    'Training Programs': stats.trainings.size
+  }));
+  
+  // Create workbook and worksheets
+  const workbook = XLSX.utils.book_new();
+  
+  // Summary worksheet
+  const summaryWorksheet = XLSX.utils.json_to_sheet(summaryData);
+  XLSX.utils.book_append_sheet(workbook, summaryWorksheet, "Executive Summary");
+  
+  // Training Statistics worksheet
+  const trainingStatsWorksheet = XLSX.utils.json_to_sheet(trainingStatsData);
+  XLSX.utils.book_append_sheet(workbook, trainingStatsWorksheet, "Training Statistics");
+  
+  // Creator Analysis worksheet
+  const creatorAnalysisWorksheet = XLSX.utils.json_to_sheet(creatorAnalysisData);
+  XLSX.utils.book_append_sheet(workbook, creatorAnalysisWorksheet, "Creator Analysis");
+  
+  // Applied Filters worksheet
+  const filtersWorksheet = XLSX.utils.json_to_sheet(filtersData);
+  XLSX.utils.book_append_sheet(workbook, filtersWorksheet, "Applied Filters");
+  
+  // Main data worksheet
+  const mainWorksheet = XLSX.utils.json_to_sheet(excelData);
+  XLSX.utils.book_append_sheet(workbook, mainWorksheet, "Exam Data");
+  
+  // Save the file
+  const fileName = `NCSA_Exam_Management_Report_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+  
+  return Promise.resolve();
+};
+
+// Enhanced button handlers with loading states
+const handleDownloadPDFWithLoading = async () => {
+  setIsExporting(prev => ({ ...prev, pdf: true }));
+  try {
+    await handleDownloadPDF();
+    // Show success message (you can add a success state if needed)
+    console.log("PDF report generated successfully with detailed analysis!");
+  } catch (error) {
+    console.error("Failed to generate PDF report:", error);
+    alert("Failed to generate PDF report. Please try again.");
+  } finally {
+    setIsExporting(prev => ({ ...prev, pdf: false }));
+  }
+};
+
+const handleDownloadExcelWithLoading = async () => {
+  setIsExporting(prev => ({ ...prev, excel: true }));
+  try {
+    await handleDownloadExcel();
+    console.log("Excel report generated successfully with detailed analysis!");
+  } catch (error) {
+    console.error("Failed to generate Excel report:", error);
+    alert("Failed to generate Excel report. Please try again.");
+  } finally {
+    setIsExporting(prev => ({ ...prev, excel: false }));
+  }
+};
 
   const handleExamsPerPageChange = (e) => {
     setExamsPerPage(Number(e.target.value));
